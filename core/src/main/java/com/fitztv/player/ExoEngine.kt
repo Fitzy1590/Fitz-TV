@@ -198,8 +198,8 @@ class ExoEngine(
             }
             setLiveConfiguration(
                 MediaItem.LiveConfiguration.Builder()
-                    .setMinPlaybackSpeed(0.97f)
-                    .setMaxPlaybackSpeed(1.03f)
+                    .setMinPlaybackSpeed(if (settings.liveCatchUpPct <= 100) 1f else 0.97f)
+                    .setMaxPlaybackSpeed(settings.liveCatchUpPct.coerceIn(100, 115) / 100f)
                     .build()
             )
         }.build()

@@ -196,6 +196,22 @@ fun SettingsTab(app: FitzApp, onEditFavs: () -> Unit) {
             }
         }
         item {
+            Row2("Catch-up to live", "${s.liveCatchUpPct.let { if (it <= 100) "Off — never changes speed" else "Up to ${it - 100}% faster" }} after buffering, to get back to the live edge. Applies from the next stream", "Change") {
+                update { it.copy(liveCatchUpPct = listOf(100, 103, 108, 112).let { l -> l.firstOrNull { v -> v > it.liveCatchUpPct } ?: l.first() }) }
+            }
+        }
+        item {
+            var exported by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+            Row2(
+                "Diagnostics",
+                if (s.diagnostics) "On — keeping the last 400 player and refresh events in memory. Nothing leaves this device" else "Off — nothing is recorded",
+                if (s.diagnostics) "Turn off" else "Turn on",
+            ) { update { it.copy(diagnostics = !it.diagnostics) } }
+            Row2("Export diagnostic file", exported ?: "One .txt in Downloads: device, settings (secrets redacted) and recent events", "Export") {
+                exported = com.fitztv.data.Diagnostics.export(app, app.settings.value, app.repo.channels.value.size)
+            }
+        }
+        item {
             Row2(
                 "Score cards (who scored, with stats)",
                 if (s.scoreAnimations) "On — a short card with the scorer's stats; a flame when they're on fire. NBA, NFL and soccer" else "Off",

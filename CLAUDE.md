@@ -29,7 +29,7 @@ Every user-facing change ships in both apps.
 - Apply `Modifier.focusRestorer()` on parent list containers (rows/columns of focusables).
 - Collect StateFlows lifecycle-aware: `repeatOnLifecycle` (views) / `collectAsStateWithLifecycle` (Compose).
 - Never retain player instances across configuration changes.
-- No analytics or logging; credentials stay on the device. Never commit keystores (release
+- No analytics or remote logging. One exception (vote 2026-12-07): Settings › Diagnostics, off by default, keeps an in-memory event log and a user-triggered local export with credentials redacted (`Diagnostics`). Credentials stay on the device. Never commit keystores (release
   signing is generated in CI from the `FITZTV_SIGNING_PASSWORD` secret).
 - Visual direction: style D "stadium poster" (Kayo-like) — hero carousel, 16:9 matchup posters
   (team-colour diagonal + logos, or TheSportsDB fixture thumbnail) with title/league underneath,

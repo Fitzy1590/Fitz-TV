@@ -70,6 +70,10 @@ data class AppSettings(
     val autoSwitchToTeam: Boolean = false,
     /** Colour theme id (see Palettes). */
     val theme: String = "esports",
+    /** Keep a short in-memory event log so "Export diagnostics" has something to say. Off = zero overhead. */
+    val diagnostics: Boolean = false,
+    /** Fastest playback speed (percent) used to creep back to the live edge after buffering; 100 = never change speed. */
+    val liveCatchUpPct: Int = 103,
     /** One-off settings upgrades already applied. */
     val migrations: Int = 0,
 ) {

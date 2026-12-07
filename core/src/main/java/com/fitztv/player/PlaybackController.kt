@@ -365,6 +365,7 @@ class PlaybackController(
     }
 
     override fun onError(kind: ErrorKind, message: String) {
+        com.fitztv.data.Diagnostics.log("player", "error $kind ${playing?.label ?: ""}: $message")
         when (kind) {
             ErrorKind.ENDED -> when (mode) {
                 PlayMode.VOD -> _state.update { it.copy(message = "Replay finished", buffering = false) }
@@ -479,6 +480,7 @@ class PlaybackController(
     /** Lower quality one step. Returns true if something changed. */
     private fun stepDown(reason: String): Boolean {
         val e = engine ?: return false
+        com.fitztv.data.Diagnostics.log("player", "step down: $reason")
         lastStepDownAt = System.currentTimeMillis()
         upgradeAfterMs = minOf(upgradeAfterMs * 2, 30 * 60_000L)
         if (e.lowerQuality()) {
@@ -537,6 +539,7 @@ class PlaybackController(
     /** The current stream is dead: remember that and move to the next-ranked stream. */
     private fun failover(reason: String): Boolean {
         val cur = playing ?: return false
+        com.fitztv.data.Diagnostics.log("player", "failover from ${cur.label}: $reason")
         repo.probe.markFailed(cur)
         val next = nextCandidate(cur) ?: return false
         vlcFallbackUsed = false
