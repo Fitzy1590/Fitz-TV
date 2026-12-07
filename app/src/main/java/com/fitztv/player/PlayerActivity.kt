@@ -253,6 +253,21 @@ class PlayerActivity : ComponentActivity() {
 
     private fun zap(delta: Int) = playIndex(PlaybackQueue.index + delta)
 
+    // Number keys pick a queue position (1-based); the choice commits 1.5 s after the last digit.
+    private var digits = ""
+    private var digitJob: kotlinx.coroutines.Job? = null
+    private fun enterDigit(d: Int) {
+        digits = (digits + d).takeLast(3)
+        controller.flash("Channel $digits")
+        digitJob?.cancel()
+        digitJob = lifecycleScope.launch {
+            kotlinx.coroutines.delay(1_500)
+            val n = digits.toIntOrNull()
+            digits = ""
+            if (n != null && n in 1..PlaybackQueue.channels.size) playIndex(n - 1)
+        }
+    }
+
     private fun playGame(game: Game) {
         lifecycleScope.launch {
             controller.flash("Finding the best stream…")
@@ -350,6 +365,10 @@ class PlayerActivity : ComponentActivity() {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> { zap(-1); return true }
                 KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> { zap(+1); return true }
+                in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9, in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> {
+                    val digit = if (event.keyCode >= KeyEvent.KEYCODE_NUMPAD_0) event.keyCode - KeyEvent.KEYCODE_NUMPAD_0 else event.keyCode - KeyEvent.KEYCODE_0
+                    enterDigit(digit); return true
+                }
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (overlay.value.stats) {
                     val d = if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1
                     overlay.update { it.copy(statsPage = it.statsPage + d, statsScroll = 0, clipIndex = 0) }; return true

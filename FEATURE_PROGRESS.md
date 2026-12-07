@@ -104,6 +104,13 @@ Status key: `[x]` done and verified in CI · `[~]` done, needs device verificati
 - [ ] Zap latency: first frame <1.5 s on a warm connection
   - Verify: measure over 10 switches on the Shield with logcat timestamps (`onRenderedFirstFrame`).
 
+## Vote 2026-12-07
+- Yes: A1 focus/10-foot audit · A2 Compose UI tests · A3 guide grid nav · A4 fast zapping · A5 jump-to-live + catch-up speed · B3 key-moments timeline · B7 diagnostic export (needs CLAUDE.md "no logging" amended: local, user-triggered, off by default, secrets redacted)
+- Maybe: B2 smart multiview · Unvoted: A6 Engage SDK, B1 Send to TV, B4 spoiler-free, B5 record from Fixtures, B6 voice
+- [~] A4 number keys on TV: digits pick queue position, commit 1.5 s after last digit. Last-channel (`KEYCODE_LAST_CHANNEL`) already existed. Zap latency still unmeasured.
+  - Verify: in the player press 1 then 2; "Channel 12" shows, then queue item 12 plays; out-of-range numbers do nothing.
+- Note A5: `goLive()` and `seekToLive()` already exist; remaining work is a visible button state and a speed setting.
+
 ## Verification baseline (every change)
 - [x] `./gradlew testDebugUnitTest` locally; `:core:testReleaseUnitTest` in CI before building
 - [x] `./gradlew assembleRelease` (CI)
