@@ -142,9 +142,7 @@ fun GridGuide(sport: Sport?, settings: AppSettings) {
                                         color = if (past) Neon.TextFaint else Neon.Text)
                                     Text("${Fmt.time(p.startMillis, zone, settings.use24h)}–${Fmt.time(p.stopMillis, zone, settings.use24h)}", fontSize = 12.sp, color = Neon.TextDim, maxLines = 1)
                                 }
-                        }
                             }
-                        }
                         }
                         }
                     }
