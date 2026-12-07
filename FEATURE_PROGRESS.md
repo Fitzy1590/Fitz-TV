@@ -111,7 +111,9 @@ Status key: `[x]` done and verified in CI · `[~]` done, needs device verificati
   - Verify: in the player press 1 then 2; "Channel 12" shows, then queue item 12 plays; out-of-range numbers do nothing.
 - [~] A1 (partial): TV text minimum raised to 12sp everywhere; `focusRestorerCompat()` on the remaining TV lists (Home, Guide, Grid, Fixtures, Replays, Search, dialogs). Not done: initial-focus audit per screen, overscan padding, focus-trap audit (need a TV).
   - Verify: `grep -rn "fontSize = 1[01].sp" app/src` is empty; leave a list and return, same item focused.
-- [~] A3 (partial): grid guide now-line moves every 30 s (was frozen at open). Already existed: Earlier / Now / Later, now line. Not done: ◀ ▶ edge paging by programme.
+- [~] A3 (partial): grid guide now-line moves every 30 s (was frozen at open). Already existed: Earlier / Now / Later, now line.
+  - [~] Edge paging: ◀ on a programme cut off at the left edge shows an hour earlier, ▶ at the right edge an hour later; focus stays on that programme.
+  - Verify: in the grid, move ▶ to the last visible cell, press ▶ again: the window moves 1 h and the same cell keeps focus; same for ◀. Not checked: stopping at the end of EPG data.
 - [~] A5: Settings › Catch-up to live (Off / 3% / 8% / 12%), applies from the next stream. "Go live" button and "behind live" label already existed.
 - [~] B3: scoring-play markers on the From start seek bar plus Prev / Next moment (TV buttons, phone text buttons). Needs a play timestamp: basketball always; soccer only if ESPN sends `wallclock`; NFL none yet. Replays (VOD) have no start time, so no markers.
   - Verify: NBA game, From start: red ticks on the bar; Next moment lands 8 s before a basket.
