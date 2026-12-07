@@ -57,7 +57,9 @@ fun GridGuide(sport: Sport?, settings: AppSettings) {
     val context = LocalContext.current
     val epg by app.repo.epg.collectAsState()
     val channels by app.repo.channels.collectAsState()
-    val now = System.currentTimeMillis()
+    var nowTick by androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis())
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(30_000); nowTick = System.currentTimeMillis() } }
+    val now = nowTick
     val slot = 30 * 60_000L
     var start by rememberSaveable { mutableLongStateOf(now - now % slot) }
     val end = start + WINDOW_MIN * 60_000L
@@ -80,7 +82,7 @@ fun GridGuide(sport: Sport?, settings: AppSettings) {
         }
         if (rows.isEmpty()) {
             com.fitztv.ui.components.EmptyHint("No programme listings", "Your sources haven't provided an EPG for these channels yet. Add an XMLTV URL to a source to fill this grid.")
-        } else LazyColumn(contentPadding = PaddingValues(start = 48.dp, end = 24.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        } else LazyColumn(Modifier.focusRestorerCompat(), contentPadding = PaddingValues(start = 48.dp, end = 24.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(rows, key = { it.channel.id }) { row ->
                 Row(Modifier.height(58.dp)) {
                     NeonSurface(onClick = { PlaybackQueue.launch(context, row.variants, 0) }, modifier = Modifier.width(200.dp).fillMaxHeight(), radius = 8.dp) {
@@ -124,7 +126,7 @@ fun GridGuide(sport: Sport?, settings: AppSettings) {
                                 Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                                     Text(p.title, fontSize = 13.sp, fontWeight = if (live) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         color = if (past) Neon.TextFaint else Neon.Text)
-                                    Text("${Fmt.time(p.startMillis, zone, settings.use24h)}–${Fmt.time(p.stopMillis, zone, settings.use24h)}", fontSize = 10.sp, color = Neon.TextDim, maxLines = 1)
+                                    Text("${Fmt.time(p.startMillis, zone, settings.use24h)}–${Fmt.time(p.stopMillis, zone, settings.use24h)}", fontSize = 12.sp, color = Neon.TextDim, maxLines = 1)
                                 }
                             }
                         }

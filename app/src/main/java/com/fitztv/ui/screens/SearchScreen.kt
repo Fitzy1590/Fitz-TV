@@ -65,7 +65,7 @@ fun SearchScreen(app: FitzApp, onGame: (Game) -> Unit, onPick: (Game) -> Unit, o
         results = withContext(Dispatchers.Default) { app.repo.search(query, settings) }
     }
     val zone = settings.zone()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 48.dp)) {
+    LazyColumn(Modifier.fillMaxSize().focusRestorerCompat(), contentPadding = PaddingValues(bottom = 48.dp)) {
         item {
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, singleLine = true,
@@ -83,7 +83,7 @@ fun SearchScreen(app: FitzApp, onGame: (Game) -> Unit, onPick: (Game) -> Unit, o
         if (results.teams.isNotEmpty()) {
             item { SectionTitle("Teams") }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                LazyRow(Modifier.focusRestorerCompat(), contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(results.teams, key = { it.name + it.league }) { t ->
                         val fav = settings.favoriteTeams.any { com.fitztv.data.sameTeam(it, t.name) }
                         NeonSurface(onClick = { onTeam(t.name) }, onLongClick = {
@@ -105,7 +105,7 @@ fun SearchScreen(app: FitzApp, onGame: (Game) -> Unit, onPick: (Game) -> Unit, o
         if (results.games.isNotEmpty()) {
             item { SectionTitle("Games") }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                LazyRow(Modifier.focusRestorerCompat(), contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(results.games, key = { it.id }) { g ->
                         GameCard(g, zone, settings.use24h, onClick = { if (g.gameState == GameState.FINAL) onReplay(g) else onGame(g) }, onLongClick = { onPick(g) }, favourite = settings.isFavourite(g))
                     }
@@ -115,7 +115,7 @@ fun SearchScreen(app: FitzApp, onGame: (Game) -> Unit, onPick: (Game) -> Unit, o
         if (results.channels.isNotEmpty()) {
             item { SectionTitle("Channels") }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                LazyRow(Modifier.focusRestorerCompat(), contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(results.channels, key = { it.id }) { c ->
                         ChannelCard(c, app.repo.nowPlaying(c), onClick = { PlaybackQueue.launch(context, listOf(c) + app.repo.variantsOf(c), 0) })
                     }
@@ -125,12 +125,12 @@ fun SearchScreen(app: FitzApp, onGame: (Game) -> Unit, onPick: (Game) -> Unit, o
         if (results.replays.isNotEmpty()) {
             item { SectionTitle("Replays") }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                LazyRow(Modifier.focusRestorerCompat(), contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(results.replays, key = { it.id }) { v ->
                         NeonSurface(onClick = { PlaybackQueue.launch(context, listOf(v.asChannel()), 0, null) }, modifier = Modifier.width(280.dp).height(90.dp)) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(v.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(v.category, fontSize = 11.sp, color = Neon.TextDim, maxLines = 1)
+                                Text(v.category, fontSize = 12.sp, color = Neon.TextDim, maxLines = 1)
                             }
                         }
                     }

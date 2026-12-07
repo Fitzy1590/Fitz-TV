@@ -110,7 +110,7 @@ fun StreamsPane(app: FitzApp, game: Game, onDismiss: () -> Unit, takeFocus: Bool
             if (all.isEmpty()) {
                 Text("No matching channels in your sources.", color = Neon.TextDim)
             }
-            LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.heightIn(max = 420.dp).focusRestorerCompat(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(all, key = { _, c -> c.id }) { i, c ->
                     NeonSurface(
                         onClick = { onDismiss(); if (i < m.size) PlaybackQueue.launch(context, m, i, game.id) else PlaybackQueue.launch(context, listOf(all[i]) + m, 0, game.id) },

@@ -189,7 +189,7 @@ fun HomeScreen(
             item(key = "t:chans") { SectionTitle("${sport?.label ?: "Sports"} channels  ${chans.size}") }
             item(key = "r:chans") {
                 val shown = chans.take(60)
-                LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                LazyRow(Modifier.focusRestorerCompat(), contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(shown, key = { it.id }) { c ->
                         val nowProg = c.epgId?.let { id -> epg[id]?.firstOrNull { now in it.startMillis until it.stopMillis } }
                         ChannelCard(c, nowProg, onClick = { PlaybackQueue.launch(context, chans, chans.indexOf(c)) })

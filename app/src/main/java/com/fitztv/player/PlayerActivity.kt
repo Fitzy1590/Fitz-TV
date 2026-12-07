@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -253,6 +254,21 @@ class PlayerActivity : ComponentActivity() {
 
     private fun zap(delta: Int) = playIndex(PlaybackQueue.index + delta)
 
+    // Number keys pick a queue position (1-based); the choice commits 1.5 s after the last digit.
+    private var digits = ""
+    private var digitJob: kotlinx.coroutines.Job? = null
+    private fun enterDigit(d: Int) {
+        digits = (digits + d).takeLast(3)
+        controller.flash("Channel $digits")
+        digitJob?.cancel()
+        digitJob = lifecycleScope.launch {
+            kotlinx.coroutines.delay(1_500)
+            val n = digits.toIntOrNull()
+            digits = ""
+            if (n != null && n in 1..PlaybackQueue.channels.size) playIndex(n - 1)
+        }
+    }
+
     private fun playGame(game: Game) {
         lifecycleScope.launch {
             controller.flash("Finding the best stream…")
@@ -350,6 +366,10 @@ class PlayerActivity : ComponentActivity() {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> { zap(-1); return true }
                 KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> { zap(+1); return true }
+                in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9, in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> {
+                    val digit = if (event.keyCode >= KeyEvent.KEYCODE_NUMPAD_0) event.keyCode - KeyEvent.KEYCODE_NUMPAD_0 else event.keyCode - KeyEvent.KEYCODE_0
+                    enterDigit(digit); return true
+                }
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (overlay.value.stats) {
                     val d = if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1
                     overlay.update { it.copy(statsPage = it.statsPage + d, statsScroll = 0, clipIndex = 0) }; return true
@@ -676,13 +696,18 @@ private fun TransportBar(
             game.homeLogo?.let { coil.compose.AsyncImage(it, null, Modifier.size(40.dp)) }
             if (game.gameState == GameState.LIVE) com.fitztv.ui.components.LiveClock(game.statusText)
         }
-        TimelineRow(st)
+        val moments by controller.moments.collectAsState()
+        TimelineRow(st, moments)
         // Ten buttons: a row that scrolls with the remote rather than squeezing the labels.
         Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             TransportButton(if (st.paused) "Play" else "Pause", { controller.togglePause() }, Modifier.focusRequester(play), icon = if (st.paused) G.Play else G.Pause)
             TransportButton("3s", { controller.skip(-3_000) }, icon = G.Back)
             TransportButton("3s", { controller.skip(3_000) }, icon = G.Forward)
             TransportButton("From start", onFromStart, icon = G.Start)
+            if (st.mode == PlayMode.ARCHIVE && moments.isNotEmpty()) {
+                TransportButton("Prev moment", { controller.jumpMoment(false) }, icon = G.Back)
+                TransportButton("Next moment", { controller.jumpMoment(true) }, icon = G.Forward)
+            }
             TransportButton(if (st.mode == PlayMode.LIVE && st.timeline.let { !it.seekable || it.durationMs - it.positionMs < 5_000 }) "Live" else "Go live", { controller.goLive() }, icon = G.GoLive)
             if (game != null) TransportButton("Stats", onStats, icon = G.Stats)
             TransportButton("Multiview", onMultiview, icon = G.Multiview)
@@ -717,7 +742,7 @@ private fun TransportButton(text: String, onClick: () -> Unit, modifier: Modifie
 
 /** "LIVE", "-0:45 behind live", the archive's clock time, or replay position / length, plus a progress bar. */
 @Composable
-private fun TimelineRow(st: PlayerState) {
+private fun TimelineRow(st: PlayerState, moments: List<Long>) {
     val t = st.timeline
     val settings by FitzApp.instance.settings.state.collectAsState()
     fun mmss(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
@@ -732,6 +757,11 @@ private fun TimelineRow(st: PlayerState) {
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().height(6.dp).background(Neon.SurfaceHi, RoundedCornerShape(3.dp))) {
             Box(Modifier.fillMaxWidth((t.positionMs.toFloat() / t.durationMs).coerceIn(0f, 1f)).height(6.dp).background(Neon.Purple, RoundedCornerShape(3.dp)))
+            if (st.mode == PlayMode.ARCHIVE) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(6.dp)) {
+                com.fitztv.player.Moments.fractions(moments, st.archiveStartMs, t.durationMs).forEach { f ->
+                    Box(Modifier.offset(x = maxWidth * f).width(3.dp).height(6.dp).background(Neon.Live))
+                }
+            }
         }
     }
 }

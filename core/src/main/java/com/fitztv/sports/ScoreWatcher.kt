@@ -48,7 +48,7 @@ object ScoreWatcher {
     private fun JsonObject.s(key: String): String? = (this[key] as? JsonPrimitive)?.content
 
     internal class Snapshot(val events: List<Raw>, val finished: Boolean)
-    internal class Raw(val id: String, val atMillis: Long?, val build: () -> ScoreEvent)
+    internal class Raw(val id: String, val atMillis: Long?, val momentMs: Long? = atMillis, val build: () -> ScoreEvent)
 
     /** New scoring events as they become due. Existing ones when the watch starts are not replayed. */
     fun events(game: Game, delayMs: Long): Flow<ScoreEvent> = flow {
@@ -78,6 +78,12 @@ object ScoreWatcher {
             while (queue.isNotEmpty() && queue.first().dueAt <= t) emit(queue.removeFirst())
             delay(1_000)
         }
+    }
+
+    /** Wall-clock times of a game's scoring plays that carry a timestamp (basketball; soccer when ESPN supplies one). */
+    suspend fun moments(game: Game): List<Long> = withContext(Dispatchers.IO) {
+        if (!game.id.startsWith("espn:") || game.espnPath == null) return@withContext emptyList()
+        runCatching { fetch(game)?.events.orEmpty().mapNotNull { it.momentMs }.sorted() }.getOrDefault(emptyList())
     }
 
     internal fun fetch(game: Game): Snapshot? {
@@ -188,7 +194,8 @@ object ScoreWatcher {
             val who = g["participants"].arr?.firstOrNull()?.obj?.get("athlete").obj
             val name = who?.s("displayName") ?: g.s("shortText")?.removeSuffix(" Goal").orEmpty()
             val nth = (tally[name] ?: 0) + 1; tally[name] = nth
-            Raw(id, null) {
+            val wall = g.s("wallclock")?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+            Raw(id, null, wall) {
                 val tid = g["team"].obj?.s("id")
                 val minute = g["clock"].obj?.s("displayValue").orEmpty()
                 val own = g["type"].obj?.s("text")?.contains("own", true) == true

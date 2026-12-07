@@ -40,6 +40,7 @@ abstract class FitzApp : Application(), Configuration.Provider {
         com.fitztv.record.Recorder.init(this)
         alerts = com.fitztv.alerts.Alerts(this, repo, settings, scope)
         scout = com.fitztv.data.QualityScout(repo, settings)
+        scope.launch { settings.state.collect { com.fitztv.data.Diagnostics.enabled = it.diagnostics } }
         scope.launch {
             repo.loadFromDisk()
             repo.refreshIfStale()

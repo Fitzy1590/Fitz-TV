@@ -98,13 +98,13 @@ fun FavouritesDialog(app: FitzApp, onDone: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+            LazyRow(Modifier.focusRestorerCompat(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
                 item { NeonButton("All leagues", onClick = { league = null }, selected = league == null) }
                 items(leagues) { l -> NeonButton(l, onClick = { league = l }, selected = league == l) }
             }
             Spacer(Modifier.height(8.dp))
             if (all.isEmpty()) Text("Loading teams…", color = Neon.TextDim)
-            LazyColumn(Modifier.heightIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.heightIn(max = 400.dp).focusRestorerCompat(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(list, key = { it.name + "|" + it.league }) { t ->
                     val on = favs.any { sameTeam(it, t.name) }
                     NeonSurface(

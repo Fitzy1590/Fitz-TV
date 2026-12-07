@@ -60,6 +60,7 @@ class ExoEngine(
         .setInitialBitrateEstimate(50_000_000L)
         .build()
 
+    private val liveCatchUpPct = settings.liveCatchUpPct
     private val bufferMs = ((if (multiview) 15_000 else settings.bufferSeconds.coerceIn(10, 120) * 1000) * tuning.bufferFactor).toInt()
     private val loadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
@@ -198,8 +199,8 @@ class ExoEngine(
             }
             setLiveConfiguration(
                 MediaItem.LiveConfiguration.Builder()
-                    .setMinPlaybackSpeed(0.97f)
-                    .setMaxPlaybackSpeed(1.03f)
+                    .setMinPlaybackSpeed(if (liveCatchUpPct <= 100) 1f else 0.97f)
+                    .setMaxPlaybackSpeed(liveCatchUpPct.coerceIn(100, 115) / 100f)
                     .build()
             )
         }.build()

@@ -95,6 +95,7 @@ private fun GamesGuide(
             EmptyHint("Nothing scheduled", "No ${sport?.label ?: ""} games on ${Fmt.dayLabel(day, zone)}.")
         }
         LazyColumn(
+            Modifier.focusRestorerCompat(),
             contentPadding = PaddingValues(start = 48.dp, end = 48.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

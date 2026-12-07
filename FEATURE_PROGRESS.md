@@ -104,6 +104,21 @@ Status key: `[x]` done and verified in CI · `[~]` done, needs device verificati
 - [ ] Zap latency: first frame <1.5 s on a warm connection
   - Verify: measure over 10 switches on the Shield with logcat timestamps (`onRenderedFirstFrame`).
 
+## Vote 2026-12-07
+- Yes: A1 focus/10-foot audit · A2 Compose UI tests · A3 guide grid nav · A4 fast zapping · A5 jump-to-live + catch-up speed · B3 key-moments timeline · B7 diagnostic export (needs CLAUDE.md "no logging" amended: local, user-triggered, off by default, secrets redacted)
+- Maybe: B2 smart multiview · Unvoted: A6 Engage SDK, B1 Send to TV, B4 spoiler-free, B5 record from Fixtures, B6 voice
+- [~] A4 number keys on TV: digits pick queue position, commit 1.5 s after last digit. Last-channel (`KEYCODE_LAST_CHANNEL`) already existed. Zap latency still unmeasured.
+  - Verify: in the player press 1 then 2; "Channel 12" shows, then queue item 12 plays; out-of-range numbers do nothing.
+- [~] A1 (partial): TV text minimum raised to 12sp everywhere; `focusRestorerCompat()` on the remaining TV lists (Home, Guide, Grid, Fixtures, Replays, Search, dialogs). Not done: initial-focus audit per screen, overscan padding, focus-trap audit (need a TV).
+  - Verify: `grep -rn "fontSize = 1[01].sp" app/src` is empty; leave a list and return, same item focused.
+- [~] A3 (partial): grid guide now-line moves every 30 s (was frozen at open). Already existed: Earlier / Now / Later, now line. Not done: ◀ ▶ edge paging by programme.
+- [~] A5: Settings › Catch-up to live (Off / 3% / 8% / 12%), applies from the next stream. "Go live" button and "behind live" label already existed.
+- [~] B3: scoring-play markers on the From start seek bar plus Prev / Next moment (TV buttons, phone text buttons). Needs a play timestamp: basketball always; soccer only if ESPN sends `wallclock`; NFL none yet. Replays (VOD) have no start time, so no markers.
+  - Verify: NBA game, From start: red ticks on the bar; Next moment lands 8 s before a basket.
+- [~] B7: Settings › Diagnostics (off by default, 400-event memory log, secrets redacted) and Export diagnostic file to Downloads. `DiagnosticsTest` covers redaction. CLAUDE.md rule amended.
+- [ ] A2 not started: needs an emulator CI job; `.github/workflows` is on the deny list for agents.
+- Note A5: `goLive()` and `seekToLive()` already exist; remaining work is a visible button state and a speed setting.
+
 ## Verification baseline (every change)
 - [x] `./gradlew testDebugUnitTest` locally; `:core:testReleaseUnitTest` in CI before building
 - [x] `./gradlew assembleRelease` (CI)
