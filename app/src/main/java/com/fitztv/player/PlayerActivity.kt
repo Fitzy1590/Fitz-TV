@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -695,13 +696,18 @@ private fun TransportBar(
             game.homeLogo?.let { coil.compose.AsyncImage(it, null, Modifier.size(40.dp)) }
             if (game.gameState == GameState.LIVE) com.fitztv.ui.components.LiveClock(game.statusText)
         }
-        TimelineRow(st)
+        val moments by controller.moments.collectAsState()
+        TimelineRow(st, moments)
         // Ten buttons: a row that scrolls with the remote rather than squeezing the labels.
         Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             TransportButton(if (st.paused) "Play" else "Pause", { controller.togglePause() }, Modifier.focusRequester(play), icon = if (st.paused) G.Play else G.Pause)
             TransportButton("3s", { controller.skip(-3_000) }, icon = G.Back)
             TransportButton("3s", { controller.skip(3_000) }, icon = G.Forward)
             TransportButton("From start", onFromStart, icon = G.Start)
+            if (st.mode == PlayMode.ARCHIVE && moments.isNotEmpty()) {
+                TransportButton("Prev moment", { controller.jumpMoment(false) }, icon = G.Back)
+                TransportButton("Next moment", { controller.jumpMoment(true) }, icon = G.Forward)
+            }
             TransportButton(if (st.mode == PlayMode.LIVE && st.timeline.let { !it.seekable || it.durationMs - it.positionMs < 5_000 }) "Live" else "Go live", { controller.goLive() }, icon = G.GoLive)
             if (game != null) TransportButton("Stats", onStats, icon = G.Stats)
             TransportButton("Multiview", onMultiview, icon = G.Multiview)
@@ -736,7 +742,7 @@ private fun TransportButton(text: String, onClick: () -> Unit, modifier: Modifie
 
 /** "LIVE", "-0:45 behind live", the archive's clock time, or replay position / length, plus a progress bar. */
 @Composable
-private fun TimelineRow(st: PlayerState) {
+private fun TimelineRow(st: PlayerState, moments: List<Long>) {
     val t = st.timeline
     val settings by FitzApp.instance.settings.state.collectAsState()
     fun mmss(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
@@ -751,6 +757,11 @@ private fun TimelineRow(st: PlayerState) {
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().height(6.dp).background(Neon.SurfaceHi, RoundedCornerShape(3.dp))) {
             Box(Modifier.fillMaxWidth((t.positionMs.toFloat() / t.durationMs).coerceIn(0f, 1f)).height(6.dp).background(Neon.Purple, RoundedCornerShape(3.dp)))
+            if (st.mode == PlayMode.ARCHIVE) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(6.dp)) {
+                com.fitztv.player.Moments.fractions(moments, st.archiveStartMs, t.durationMs).forEach { f ->
+                    Box(Modifier.offset(x = maxWidth * f).width(3.dp).height(6.dp).background(Neon.Live))
+                }
+            }
         }
     }
 }

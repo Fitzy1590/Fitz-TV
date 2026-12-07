@@ -55,7 +55,7 @@ fun FavouritesRail(games: List<Game>, settings: AppSettings, now: Long, onGame: 
     ) {
         Text("My teams", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Neon.Text)
         Spacer(Modifier.height(12.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
+        LazyColumn(Modifier.focusRestorerCompat(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
             items(entries, key = { it.team }) { e -> FavouriteCard(e, settings, onClick = {
                 // Live: straight into the game. Otherwise: the team's next 7 days and recent results.
                 val g = e.game

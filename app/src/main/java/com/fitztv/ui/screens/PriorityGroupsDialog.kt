@@ -76,7 +76,7 @@ fun PriorityGroupsDialog(app: FitzApp, onDone: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             if (list.isEmpty()) Text("No categories loaded yet — add a source first.", color = Neon.TextDim, fontSize = 13.sp)
-            LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.heightIn(max = 380.dp).focusRestorerCompat(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(list, key = { it }) { g ->
                     val on = PriorityGroups.isOn(g, settings.priorityGroups)
                     NeonSurface(

@@ -152,7 +152,7 @@ private fun RowTeam(logo: String?, name: String, short: String, score: String?, 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
             if (logo != null) AsyncImage(logo, null, Modifier.size(30.dp), contentScale = ContentScale.Fit)
-            else Text(short.ifBlank { name }.take(3).uppercase(), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Neon.TextDim)
+            else Text(short.ifBlank { name }.take(3).uppercase(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Neon.TextDim)
         }
         Spacer(Modifier.width(12.dp))
         Text(name, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = Neon.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -259,7 +259,7 @@ private fun LadderView(tables: List<StandingsClient.Table>?) {
     when {
         tables == null -> Text("Loading ladder…", color = Neon.TextDim, modifier = Modifier.padding(horizontal = 48.dp))
         tables.isEmpty() -> EmptyHint("No ladder", "This league has no standings in the feed.")
-        else -> LazyColumn(contentPadding = PaddingValues(start = 48.dp, end = 48.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        else -> LazyColumn(Modifier.focusRestorerCompat(), contentPadding = PaddingValues(start = 48.dp, end = 48.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             tables.forEach { t ->
                 item(key = "h:" + t.name) {
                     Row(Modifier.padding(top = 16.dp, bottom = 4.dp)) {

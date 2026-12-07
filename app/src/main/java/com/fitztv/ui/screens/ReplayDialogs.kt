@@ -119,7 +119,7 @@ fun ReplayPane(app: FitzApp, game: Game, onDismiss: () -> Unit, takeFocus: Boole
         Spacer(Modifier.height(12.dp))
         if (options == null) Text("Looking for the full replay…", color = Neon.TextDim, fontSize = 13.sp)
 
-        LazyColumn(Modifier.heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.heightIn(max = 440.dp).focusRestorerCompat(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             var last = ""
             rows.forEachIndexed { i, r ->
                 if (r.section != last) {
@@ -172,7 +172,7 @@ fun TeamDialog(app: FitzApp, team: String, onPlay: (Game) -> Unit, onPick: (Game
             sched.results.forEach { add("result" to it) }
         }
         if (rows.isEmpty()) Text("No games in the guide for the next 7 days or the past week.", color = Neon.TextDim)
-        LazyColumn(Modifier.heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.heightIn(max = 460.dp).focusRestorerCompat(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             var lastKind = ""
             rows.forEachIndexed { i, (kind, g) ->
                 if (kind != lastKind) {

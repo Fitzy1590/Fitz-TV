@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -523,7 +525,12 @@ private fun SeekBar(st: PlayerState, controller: PlaybackController, onActivity:
             "${mmss(System.currentTimeMillis() - st.archiveStartMs - t.positionMs)} behind live"
         com.fitztv.player.PlayMode.LIVE -> if (t.seekable && t.durationMs - t.positionMs > 5_000) "${mmss(t.durationMs - t.positionMs)} behind live" else null
     }
+    val moments by controller.moments.collectAsState()
     label?.let { Text(it, color = Neon.Cyan, fontSize = 12.sp) }
+    if (st.mode == com.fitztv.player.PlayMode.ARCHIVE && moments.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.material3.TextButton(onClick = { controller.jumpMoment(false); onActivity() }, modifier = Modifier.heightIn(min = 44.dp)) { Text("◀ Key moment", color = Neon.Cyan, fontSize = 13.sp) }
+        androidx.compose.material3.TextButton(onClick = { controller.jumpMoment(true); onActivity() }, modifier = Modifier.heightIn(min = 44.dp)) { Text("Key moment ▶", color = Neon.Cyan, fontSize = 13.sp) }
+    }
     if (t.seekable && t.durationMs > 0) {
         var dragging by remember { mutableStateOf<Float?>(null) }
         androidx.compose.material3.Slider(
@@ -533,6 +540,11 @@ private fun SeekBar(st: PlayerState, controller: PlaybackController, onActivity:
             colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Neon.Magenta, activeTrackColor = Neon.Purple, inactiveTrackColor = Neon.SurfaceHi),
             modifier = Modifier.fillMaxWidth(),
         )
+        if (st.mode == com.fitztv.player.PlayMode.ARCHIVE) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(4.dp).padding(horizontal = 10.dp)) {
+            com.fitztv.player.Moments.fractions(moments, st.archiveStartMs, t.durationMs).forEach { f ->
+                Box(Modifier.offset(x = maxWidth * f).width(3.dp).height(4.dp).background(Neon.Live))
+            }
+        }
     }
 }
 

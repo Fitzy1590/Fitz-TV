@@ -273,9 +273,23 @@ class PlaybackController(
         }
     }
 
+    /** Scoring-play times for the game being replayed from the start (see [Moments]). */
+    val moments = kotlinx.coroutines.flow.MutableStateFlow<List<Long>>(emptyList())
+
+    /** Jump to the next or previous key moment of a catch-up stream. */
+    fun jumpMoment(forward: Boolean) {
+        val e = engine ?: return
+        if (mode != PlayMode.ARCHIVE) { flash("Key moments work with From start"); return }
+        val cur = archiveStartMs + e.timeline().positionMs
+        val target = Moments.target(moments.value, cur, forward)
+        if (target == null) flash(if (forward) "No later key moments" else "No earlier key moments") else skip(target - cur)
+    }
+
     /** Restart the game (or current programme) from the beginning. */
     fun playFromStart(game: Game?) {
         val e = engine ?: return
+        moments.value = emptyList()
+        if (game != null) scope.launch { moments.value = com.fitztv.sports.ScoreWatcher.moments(game) }
         val ch = playing ?: return
         val now = System.currentTimeMillis()
         if (mode == PlayMode.VOD) { e.seekTo(0); return }

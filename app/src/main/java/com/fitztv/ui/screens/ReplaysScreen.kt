@@ -53,11 +53,11 @@ fun ReplaysScreen(app: FitzApp, sport: Sport?, onReplay: (Game) -> Unit) {
     val zone = settings.zone()
 
     val recordings by com.fitztv.record.Recorder.recordings.collectAsState()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 48.dp)) {
+    LazyColumn(Modifier.fillMaxSize().focusRestorerCompat(), contentPadding = PaddingValues(bottom = 48.dp)) {
         if (recordings.isNotEmpty()) {
             item { SectionTitle("My recordings  ${recordings.size}", icon = com.fitztv.ui.components.Glyph.Record) }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                LazyRow(Modifier.focusRestorerCompat(), contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(recordings.sortedByDescending { it.startMillis }, key = { it.id }) { r -> RecordingCard(r) }
                 }
             }
@@ -65,7 +65,7 @@ fun ReplaysScreen(app: FitzApp, sport: Sport?, onReplay: (Game) -> Unit) {
         item { SectionTitle("Recent games  ${recent.size}") }
         item {
             if (recent.isEmpty()) EmptyHint("No finished games yet", "Results from the past week appear here once games finish.")
-            else LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            else LazyRow(Modifier.focusRestorerCompat(), contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(recent, key = { it.id }) { g ->
                     GameCard(g, zone, settings.use24h, onClick = { onReplay(g) }, favourite = settings.isFavourite(g))
                 }
