@@ -86,11 +86,6 @@ fun ReplaysTab(app: FitzApp, sport: Sport?, onReplay: (Game) -> Unit) {
                 }
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Recent games  ${recent.size}") }
-        if (recent.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text("Results from the past week appear here once games finish.", color = Neon.TextDim, fontSize = 14.sp)
-        }
-        items(recent, key = { "g:" + it.id }) { g -> GameCard(g, settings, onClick = { onReplay(g) }, onLongClick = { onReplay(g) }) }
         val sites = com.fitztv.sports.ReplaySites.of(sport)
         if (sites.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Replay sites") }
@@ -103,6 +98,11 @@ fun ReplaysTab(app: FitzApp, sport: Sport?, onReplay: (Game) -> Unit) {
                 }
             }
         }
+        item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Recent games  ${recent.size}") }
+        if (recent.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            Text("Results from the past week appear here once games finish.", color = Neon.TextDim, fontSize = 14.sp)
+        }
+        items(recent, key = { "g:" + it.id }) { g -> GameCard(g, settings, onClick = { onReplay(g) }, onLongClick = { onReplay(g) }) }
         item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Replay library  ${library.size}") }
         if (library.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             Text("Sport categories in your provider's on-demand section show up here.", color = Neon.TextDim, fontSize = 14.sp)
