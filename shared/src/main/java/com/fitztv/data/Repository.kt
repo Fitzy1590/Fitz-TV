@@ -155,6 +155,7 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
                 val todayResults = pass(Leagues.all.map { Triple(it, today.minusDays(1), 3) }, gapFill = false, timeoutMs = 20_000, replaceWindow = false)
                 _status.value = if (todayResults.any { it.second.isNotEmpty() } || _games.value.isNotEmpty()) null
                     else "Couldn't update the guide — showing the last saved one"
+                _guideReport.value = guideLine("Today: ", todayResults, lastTimedOut) + "  — loading the week…"
                 val now = System.currentTimeMillis()
                 val week = if (full && (force || now - fullScheduleAt > TimeUnit.HOURS.toMillis(3) || isNewDay(fullScheduleAt))) {
                     pass(Leagues.all.map { lg ->
@@ -166,10 +167,7 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
                         Triple(lg, today.minusDays(1 + back), 9 + back.toInt())
                     }, gapFill = true, timeoutMs = 90_000, replaceWindow = true).also { r -> if (r.any { it.second.isNotEmpty() }) fullScheduleAt = now }
                 } else emptyList()
-                val report = (if (week.isNotEmpty()) week else todayResults)
-                _guideReport.value = report.filter { Leagues.byName(it.first)?.featured == true || (it.second.isNotEmpty() && Leagues.byName(it.first)?.favouritesOnly != true) }
-                    .joinToString("  ·  ") { (name, g) -> "$name ${g.size}" } +
-                    "   (updated ${java.time.LocalTime.now(settings.value.zone()).withNano(0).withSecond(0)})"
+                _guideReport.value = if (week.isNotEmpty()) guideLine("", week, lastTimedOut) else guideLine("Today: ", todayResults, emptyList())
                 if ((todayResults + week).any { it.second.isNotEmpty() }) {
                     gamesSavedAt = System.currentTimeMillis()
                     write("games-v3", Cache(gamesSavedAt, _games.value))
@@ -191,22 +189,35 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
      * and with runInterruptible inside withTimeout the caller would wait for it anyway: one stuck league then held the
      * schedule lock for ever ("Updating today's games…" with Refresh doing nothing). Here the stuck thread is abandoned.
      */
-    private suspend fun <T> detached(timeoutMs: Long, block: () -> List<T>): List<T> {
+    private suspend fun <T> detached(timeoutMs: Long, block: () -> List<T>): List<T>? {
         val job = fetchScope.async { runInterruptible { runCatching(block).getOrDefault(emptyList()) } }
-        return withTimeoutOrNull(timeoutMs) { job.await() } ?: run { job.cancel(); emptyList() }
+        return withTimeoutOrNull(timeoutMs) { job.await() } ?: run { job.cancel(); null }
     }
+
+    /** Leagues that gave no answer in the last [pass] (shown in Settings › Guide status). */
+    @Volatile private var lastTimedOut: List<String> = emptyList()
+
+    private fun guideLine(label: String, results: List<Pair<String, List<Game>>>, timedOut: List<String>): String =
+        label + results.filter { Leagues.byName(it.first)?.featured == true || (it.second.isNotEmpty() && Leagues.byName(it.first)?.favouritesOnly != true) }
+            .joinToString("  ·  ") { (name, g) ->
+                val err = if (g.isEmpty()) ScheduleClient.lastError[name] else null
+                if (err != null) "$name 0 ($err)" else "$name ${g.size}"
+            } +
+            (if (timedOut.isNotEmpty()) "  ·  no answer: ${timedOut.joinToString(", ")}" else "") +
+            "   (updated ${java.time.LocalTime.now(settings.value.zone()).withNano(0).withSecond(0)})"
 
     /** One pass over the leagues, at most 6 at a time; each league merged as soon as it arrives. */
     /** [replaceWindow]: drop this league's old fixtures in the fetched dates (full pass); otherwise only update / add. */
     private suspend fun pass(jobs: List<Triple<League, LocalDate, Int>>, gapFill: Boolean, timeoutMs: Long, replaceWindow: Boolean): List<Pair<String, List<Game>>> {
         val gate = Semaphore(6)
         val zone = settings.value.zone()
+        val missed = ArrayList<String>()
         return coroutineScope {
             jobs.map { (lg, from, days) ->
                 async {
-                    val got = gate.withPermit {
-                        detached(timeoutMs) { ScheduleClient.fetch(lg, from, days, gapFill) }
-                    }
+                    val raw = gate.withPermit { detached(timeoutMs) { ScheduleClient.fetch(lg, from, days, gapFill) } }
+                    if (raw == null) synchronized(missed) { missed += lg.name }
+                    val got = raw.orEmpty()
                     if (got.isNotEmpty() && !replaceWindow) mergeLeague(lg.name, got, 0L, 0L)
                     else if (got.isNotEmpty()) {
                         val fromMs = from.atStartOfDay(zone).minusHours(12).toInstant().toEpochMilli()
@@ -216,7 +227,7 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
                     lg.name to got
                 }
             }.awaitAll()
-        }
+        }.also { lastTimedOut = synchronized(missed) { missed.toList() } }
     }
 
     @Volatile private var fillingLogos = false
@@ -291,7 +302,7 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         if (active.isEmpty()) return
         val fresh = coroutineScope {
             Leagues.all.filter { it.name in active }.map { lg ->
-                async { detached(15_000) { ScheduleClient.fetch(lg, today.minusDays(1), 2, gapFill = false, live = true) } }
+                async { detached(15_000) { ScheduleClient.fetch(lg, today.minusDays(1), 2, gapFill = false, live = true) }.orEmpty() }
             }.awaitAll()
         }.flatten().let { logos.fill(it) }.associateBy { it.id }
         if (fresh.isEmpty()) return
