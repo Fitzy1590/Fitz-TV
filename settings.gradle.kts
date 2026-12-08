@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "FitzTV"
-include(":shared", ":core", ":app", ":mobile")
+include(":shared", ":core", ":app", ":mobile", ":desktop")

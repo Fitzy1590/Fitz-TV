@@ -57,8 +57,8 @@ Votes: 1B mpv + VLC fallback · 2A child window + overlay window · 3B Compose D
 - [x] D0 `:shared` JVM module (SPEC.md 7.1b). Done: module, 5 seams, `XmltvParser` (TinyXml) and `TsSniffer` (H264Sps) ported, `Highlights`/`Multiview`/`PlaybackQueue`/`Diagnostics` split, 24 tests pass on JVM (`./gradlew :shared:test`). `PlaybackController` + `PlaybackEngine` moved too (`EngineHost` seam). Verified 2026-12-08: `:shared:test`, `assembleDebug`, `lintDebug` pass locally; CI green on the first D0 commit. Not run on a device.
   - One window (user request): everything inside the main window; overlay is an owned child; multiview is an in-window grid (SPEC.md 7.1a).
   - Verify: `./gradlew testDebugUnitTest assembleDebug lintDebug` pass; `./gradlew :shared:test` passes.
-- [ ] D1 spike: `:desktop` window, mpv (JNA) in `Canvas`, transparent overlay window, XInput
-  - Verify on the AMD handheld: stream plays with `hwdec-current=d3d11va`; overlay text visible over video; pad moves focus.
+- [~] D1 spike written 2026-12-08 (`desktop/`), compiles; never run on Windows. CI job `desktop` builds `FitzTV-Desktop-D1-x64.zip` (artifact of the windows workflow run). Stream: first argument, `FITZ_SPIKE_URL`, or `%LOCALAPPDATA%\FitzTV\spike-url.txt`, else a public Apple test stream. mpv log: `%LOCALAPPDATA%\FitzTV\mpv.log`.
+  - Gate (AMD handheld), report each as pass/fail: (1) picture plays; (2) overlay shows `hwdec-current : d3d11va`; (3) overlay text and buttons visible OVER the video; (4) pad D-pad/stick moves the teal focus border, A presses (counter rises); (5) one taskbar entry, overlay follows when the window is moved/resized/minimised; (6) closing exits cleanly with no leftover process.
 - [ ] D2 sources setup, Home, Watch, Fixtures, VLC fallback (vlcj)
 - [ ] D3 F1 game page (Streams / Box score / Replays) · F4 self-healing streams
 - [ ] D4 F2 scorebug + score cards · F3 catch-up, From start, key moments

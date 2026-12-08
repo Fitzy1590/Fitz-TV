@@ -16,6 +16,29 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew --no-daemon :shared:test
+  # Phase D1 spike build (windows/SPEC.md section 7.4): a portable app folder to try on the handheld.
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Fetch libmpv
+        shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download --repo shinchiro/mpv-winbuild-cmake --pattern "mpv-dev-x86_64-2*.7z" --dir "$env:RUNNER_TEMP/mpv"
+          7z x (Get-ChildItem "$env:RUNNER_TEMP/mpv/*.7z" | Select-Object -First 1).FullName "-o$env:RUNNER_TEMP/mpv/x" -y | Out-Null
+          $dll = Get-ChildItem "$env:RUNNER_TEMP/mpv/x" -Recurse -Include libmpv-2.dll | Select-Object -First 1
+          New-Item -ItemType Directory -Force desktop/resources/windows-x64 | Out-Null
+          Copy-Item $dll.FullName desktop/resources/windows-x64/libmpv-2.dll
+      - run: ./gradlew --no-daemon :desktop:createDistributable
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path desktop/build/compose/binaries/main/app/FitzTV -DestinationPath FitzTV-Desktop-D1-x64.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: FitzTV-Desktop-D1-x64, path: FitzTV-Desktop-D1-x64.zip }
   build:
     runs-on: windows-latest
     defaults: { run: { working-directory: windows } }
