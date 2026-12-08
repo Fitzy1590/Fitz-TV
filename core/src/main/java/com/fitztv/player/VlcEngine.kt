@@ -12,8 +12,9 @@ import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.util.VLCVideoLayout
 
 /** libVLC fallback: copes with odd MPEG-TS muxing and codecs ExoPlayer rejects. */
-class VlcEngine(context: Context, private val settings: AppSettings, private val cb: EngineCallback) : PlaybackEngine {
+class VlcEngine(context: Context, private val settings: AppSettings, private val cb: EngineCallback) : AndroidEngine {
     override val name = "VLC"
+    override val isVlc = true
 
     private val main = Handler(Looper.getMainLooper())
     private val libVlc = LibVLC(

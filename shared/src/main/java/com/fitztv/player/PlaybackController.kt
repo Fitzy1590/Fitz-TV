@@ -1,6 +1,5 @@
 package com.fitztv.player
 
-import android.content.Context
 import com.fitztv.data.Catchup
 import com.fitztv.data.Channel
 import com.fitztv.data.Game
@@ -47,7 +46,7 @@ enum class PlayMode { LIVE, ARCHIVE, VOD }
  *  - falls back from ExoPlayer to VLC on unsupported streams.
  */
 class PlaybackController(
-    private val context: Context,
+    private val host: EngineHost,
     private val repo: Repository,
     private val settings: SettingsStore,
     private val scope: CoroutineScope,
@@ -176,7 +175,7 @@ class PlaybackController(
         lastEscalationAt = now
         troubles.clear()
         tuning = tuning.next(keepAgent = multiview)
-        start(cur, engine is VlcEngine, keepTuning = true)
+        start(cur, engine?.isVlc == true, keepTuning = true)
         flash("Unstable stream – steadier connection (buffer ×${"%.1f".format(tuning.bufferFactor)}, step ${tuning.level})")
         return true
     }
@@ -201,16 +200,16 @@ class PlaybackController(
         val current = engine
         if (current == null) {
             com.fitztv.data.QualityScout.activePlayers.incrementAndGet()
-            WifiBoost.acquire(context)
+            host.acquireWifiBoost()
             repo.probe.cancelInFlight()   // never compete with a quality check for the provider's connection
         }
-        val e = if (current != null && (current is VlcEngine) == wantVlc && engineTuning.sameBuild(tuning)) current else {
+        val e = if (current != null && current.isVlc == wantVlc && engineTuning.sameBuild(tuning)) current else {
             current?.release()
             engineTuning = tuning
-            if (wantVlc) VlcEngine(context, settings.value.copy(
+            host.createEngine(wantVlc, if (wantVlc) settings.value.copy(
                 userAgent = tuning.userAgent(settings.value.userAgent),
                 bufferSeconds = (settings.value.bufferSeconds * tuning.bufferFactor).toInt().coerceAtMost(60),
-            ), this) else ExoEngine(context, settings.value, this, multiview, tuning)
+            ) else settings.value, this, multiview, tuning)
         }
         engine = e
         if (!multiview) PlaybackQueue.channels.indexOfFirst { it.id == channel.id }.takeIf { it >= 0 }?.let { PlaybackQueue.index = it }
@@ -232,7 +231,7 @@ class PlaybackController(
         scope.launch { delay(4_000); _state.update { if (it.message == msg) it.copy(message = null) else it } }
     }
 
-    fun retry() { playing?.let { start(it, engine is VlcEngine) } }
+    fun retry() { playing?.let { start(it, engine?.isVlc == true) } }
 
     // ---- transport: pause / skip / from start / live -------------------------------------
 
@@ -346,7 +345,7 @@ class PlaybackController(
     fun release() {
         flushWatch()
         watchdog?.cancel(); retryJob?.cancel(); upgradeJob?.cancel()
-        if (engine != null) { com.fitztv.data.QualityScout.activePlayers.decrementAndGet(); WifiBoost.release() }
+        if (engine != null) { com.fitztv.data.QualityScout.activePlayers.decrementAndGet(); host.releaseWifiBoost() }
         engine?.release(); engine = null
         _state.update { it.copy(engine = null) }
         repo.probe.save()
@@ -388,7 +387,7 @@ class PlaybackController(
             }
             ErrorKind.BEHIND_LIVE -> engine?.reconnect()
             ErrorKind.UNSUPPORTED -> {
-                if (engine is ExoEngine && settings.value.engine == Engine.AUTO && !vlcFallbackUsed) {
+                if (engine?.isVlc == false && settings.value.engine == Engine.AUTO && !vlcFallbackUsed) {
                     vlcFallbackUsed = true
                     _state.update { it.copy(message = "Switching to VLC engine…") }
                     tuning = tuning.copy(vlc = true)
@@ -472,7 +471,7 @@ class PlaybackController(
         if (retries > 2) _state.update { it.copy(message = "Reconnecting… ($reason)") }
         retryJob = scope.launch {
             delay(wait)
-            if (retries > 6 && engine is ExoEngine && settings.value.engine == Engine.AUTO && !vlcFallbackUsed) {
+            if (retries > 6 && engine?.isVlc == false && settings.value.engine == Engine.AUTO && !vlcFallbackUsed) {
                 vlcFallbackUsed = true
                 tuning = tuning.copy(vlc = true)
                 playing?.let { start(it, preferVlc = true, keepTuning = true) }
@@ -504,7 +503,7 @@ class PlaybackController(
         val cur = playing ?: return false
         val lower = nextCandidate(cur)
         if (lower != null) {
-            start(lower, e is VlcEngine)
+            start(lower, e.isVlc)
             _state.update { it.copy(degraded = true, message = "$reason – switched to ${lower.label}") }
             return true
         }
@@ -545,7 +544,7 @@ class PlaybackController(
             .maxWithOrNull(compareBy<Channel> { p.resClass(it) }.thenBy { p.isMeasured(it) }.thenBy { p.effectiveKbps(it) })
             ?: return
         autoUpgrades++
-        start(better, engine is VlcEngine)
+        start(better, engine?.isVlc == true)
         upgradedFrom = cur
         _state.update { it.copy(message = "Switched to a sharper stream – ${p.label(better)}") }
     }
@@ -636,7 +635,7 @@ class PlaybackController(
                     upgradedFrom = null
                     if (back != null && cur != null && back.id != cur.id && !repo.probe.recentlyFailed(back)) {
                         repo.probe.markFailed(cur)
-                        start(back, e is VlcEngine)
+                        start(back, e.isVlc)
                         _state.update { it.copy(message = "Sharper stream showed no picture – back to ${back.label}") }
                     } else if (!failover("No picture")) e.reconnect()
                     continue
@@ -671,7 +670,7 @@ class PlaybackController(
                         playingSince = now
                         val best = requested
                         if (best != null && playing?.id != best.id && !repo.probe.recentlyFailed(best)) {
-                            start(best, e is VlcEngine)
+                            start(best, e.isVlc)
                         } else {
                             e.restoreQuality()
                             _state.update { it.copy(degraded = false) }

@@ -1,7 +1,5 @@
 package com.fitztv.player
 
-import android.view.View
-
 enum class ErrorKind { NETWORK, BEHIND_LIVE, UNSUPPORTED, ENDED }
 
 interface EngineCallback {
@@ -22,10 +20,21 @@ data class Timeline(
     val live: Boolean = true,
 )
 
-/** Common surface over ExoPlayer and libVLC. Both render to a SurfaceView with hardware decoding. */
+/** What a player needs from the platform: the engines themselves and the Wi-Fi lock. Android and desktop each implement it. */
+interface EngineHost {
+    fun createEngine(
+        vlc: Boolean, settings: com.fitztv.data.AppSettings, callback: EngineCallback,
+        multiview: Boolean, tuning: StreamTuning,
+    ): PlaybackEngine
+    fun acquireWifiBoost() {}
+    fun releaseWifiBoost() {}
+}
+
+/** Common surface over ExoPlayer, libVLC and libmpv. How the picture reaches the screen is up to the platform. */
 interface PlaybackEngine {
     val name: String
-    val view: View
+    /** True for the VLC engine (the fallback), false for the primary engine. */
+    val isVlc: Boolean get() = false
     fun play(url: String)
     /** Re-open the current stream at the live edge. */
     fun reconnect()

@@ -1,5 +1,6 @@
 package com.fitztv.mobile.player
 
+import com.fitztv.player.view
 import com.fitztv.mobile.ui.Glyph
 import com.fitztv.mobile.ui.Tabular
 import com.fitztv.mobile.ui.LiveClock
@@ -139,7 +140,7 @@ class MobilePlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        controller = PlaybackController(this, app.repo, app.settings, lifecycleScope)
+        controller = PlaybackController(com.fitztv.player.AndroidEngineHost(this), app.repo, app.settings, lifecycleScope)
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {

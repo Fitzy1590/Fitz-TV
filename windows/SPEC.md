@@ -131,7 +131,8 @@ Theater (`F`) hides the list and tabs inside the same window; real fullscreen is
 `Diagnostics` (log + redaction). Seams: `Platform` (files dir, prefs, bundled assets), `VideoOpener` (Highlights), hook fields
 `PlaybackQueue.launcher`, `Multiview.opener`, `Multiview.onWindowsChanged` (host passed as `Any`; Android passes its Context).
 Replaced Android APIs: `XmltvParser` now uses `TinyXml` (own tokenizer), `TsSniffer` uses `H264Sps` (own SPS parser), Base64 and HTML-unescape via JDK.
-Still in `:core` (Android): `PlaybackController` (needs `EngineFactory`, D0b), `PlaybackEngine` (`View`), ExoEngine, VlcEngine, Recorder, Updater, Alerts, RefreshWorker, ConnectionGuard, `DiagnosticsExport`.
+D0b: `PlaybackController` and `PlaybackEngine` are in `:shared` too. `EngineHost` seam creates engines and the Wi-Fi lock; `PlaybackEngine.isVlc` replaces `is VlcEngine`; the `View` lives in Android-only `AndroidEngine` (`PlaybackEngine.view` extension).
+Still in `:core` (Android): ExoEngine, VlcEngine, Recorder, Updater, Alerts, RefreshWorker, ConnectionGuard, `DiagnosticsExport`.
 - **mpv engine:** `libmpv-2.dll` through JNA. Video renders into a heavyweight AWT `Canvas` (Compose `SwingPanel`);
   its HWND is passed as mpv `wid`. Options carry over from section 1 (`hwdec=d3d11va`, `gpu-api=d3d11`, reconnect flags).
 - **VLC fallback:** vlcj 4 with bundled libVLC 3.x, same `Canvas` route. `PlaybackController`'s existing Auto
