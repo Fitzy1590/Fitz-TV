@@ -236,9 +236,14 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
     }
 
     /** Live state / start times from your TV guide for feeds that don't report them (see LiveInference). */
-    private fun infer(games: List<Game>): List<Game> =
-        runCatching { LiveInference.apply(games, _channels.value, _epg.value, System.currentTimeMillis()) }
+    private fun infer(games: List<Game>): List<Game> {
+        val now = System.currentTimeMillis()
+        val inferred = runCatching { LiveInference.apply(games, _channels.value, _epg.value, now) }
             .getOrElse { games.sortedBy { it.startUtcMillis } }
+        // A game still "upcoming" 6 h after kick-off is a leftover from an old cache (its result never arrived):
+        // drop it so it can't show as a future fixture with a past date.
+        return inferred.filterNot { it.gameState == GameState.PRE && it.startUtcMillis < now - TimeUnit.HOURS.toMillis(6) }
+    }
 
     /** Re-applies guide inference. The work happens outside the lock; only the swap is locked. */
     private fun reinfer() {
