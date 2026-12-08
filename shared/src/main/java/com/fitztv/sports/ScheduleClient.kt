@@ -41,7 +41,7 @@ object ScheduleClient {
         if (league.espnCricketSeries) games += runCatching { espnCricketSeries(league, from, days) }.onFailure { e -> note(league.name, e) }.getOrDefault(emptyList())
         if (Thread.currentThread().isInterrupted) return games
         val useTsdb = league.sportsDbSport != null &&
-            if (league.espnCricketSeries) gapFill else games.isEmpty()
+            if (league.espnCricketSeries) gapFill else games.isEmpty() && (gapFill || live)
         if (useTsdb) {
             val extra = runCatching { sportsDb(league, from, days, if (live) 60_000L else 10 * 60_000L) }.onFailure { e -> note(league.name, e) }.getOrDefault(emptyList())
             // TheSportsDB fills gaps only: skip fixtures ESPN already has (same teams within a day).
@@ -115,10 +115,13 @@ object ScheduleClient {
         // Fallback: some sports (soccer, NFL) do answer a range in one call.
         val range = "${from.format(day)}-${from.plusDays(days.toLong() - 1).format(day)}"
         val url = "https://site.api.espn.com/apis/site/v2/sports/$path/scoreboard?dates=$range&limit=500"
-        val root = json.parseToJsonElement(Http.getString(url, UA)).obj ?: return emptyList()
-        val events = root["events"] as? JsonArray ?: return emptyList()
-        val lgLogo = leagueLogo(root)
-        return events.mapNotNull { runCatching { espnEvent(league, it.obj!!, lgLogo) }.getOrNull() }
+        // Best effort: soccer answers this with HTTP 400; that must not mask the per-day result.
+        return runCatching {
+            val root = json.parseToJsonElement(Http.getString(url, UA)).obj ?: return@runCatching emptyList<Game>()
+            val events = root["events"] as? JsonArray ?: return@runCatching emptyList<Game>()
+            val lgLogo = leagueLogo(root)
+            events.mapNotNull { runCatching { espnEvent(league, it.obj!!, lgLogo) }.getOrNull() }
+        }.getOrDefault(emptyList())
     }
 
     private fun leagueLogo(root: JsonObject): String? =
