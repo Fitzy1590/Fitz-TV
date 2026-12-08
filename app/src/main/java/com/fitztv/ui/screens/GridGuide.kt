@@ -26,6 +26,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,7 +100,7 @@ fun GridGuide(sport: Sport?, settings: AppSettings) {
                     Box(Modifier.width((WINDOW_MIN * DP_PER_MIN).dp).fillMaxHeight()) {
                         // Now line.
                         if (now in start until end) Box(Modifier.offset(x = (((now - start) / 60_000L) * DP_PER_MIN).toInt().dp).width(2.dp).fillMaxHeight().background(Neon.Live))
-                        row.programs.filter { it.stopMillis > start && it.startMillis < end }.forEach { p ->
+                        row.programs.filter { it.stopMillis > start && it.startMillis < end }.forEach { p -> androidx.compose.runtime.key(p.startMillis, p.title) {
                             val s0 = maxOf(p.startMillis, start)
                             val e0 = minOf(p.stopMillis, end)
                             val x = ((s0 - start) / 60_000L * DP_PER_MIN).toInt()
@@ -120,7 +125,16 @@ fun GridGuide(sport: Sport?, settings: AppSettings) {
                                         Toast.makeText(context, "Recording ${p.title}", Toast.LENGTH_SHORT).show()
                                     }
                                 },
-                                modifier = Modifier.offset(x = x.dp).width((w - 4).coerceAtLeast(8).dp).fillMaxHeight(),
+                                modifier = Modifier.offset(x = x.dp).width((w - 4).coerceAtLeast(8).dp).fillMaxHeight().onPreviewKeyEvent { ev ->
+                                    // Edge paging: ◀ on a cell cut off at the left edge shows an hour earlier, ▶ at the right edge an hour later.
+                                    // The focused cell stays inside the new window, so focus is kept.
+                                    if (ev.type != KeyEventType.KeyDown) false
+                                    else when {
+                                        ev.key == Key.DirectionLeft && p.startMillis <= start -> { start -= slot * 2; true }
+                                        ev.key == Key.DirectionRight && p.stopMillis >= end -> { start += slot * 2; true }
+                                        else -> false
+                                    }
+                                },
                                 radius = 8.dp, selected = live,
                             ) {
                                 Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
@@ -129,6 +143,7 @@ fun GridGuide(sport: Sport?, settings: AppSettings) {
                                     Text("${Fmt.time(p.startMillis, zone, settings.use24h)}–${Fmt.time(p.stopMillis, zone, settings.use24h)}", fontSize = 12.sp, color = Neon.TextDim, maxLines = 1)
                                 }
                             }
+                        }
                         }
                     }
                 }
