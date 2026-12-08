@@ -62,15 +62,6 @@ fun ReplaysScreen(app: FitzApp, sport: Sport?, onReplay: (Game) -> Unit) {
                 }
             }
         }
-        item { SectionTitle("Recent games  ${recent.size}") }
-        item {
-            if (recent.isEmpty()) EmptyHint("No finished games yet", "Results from the past week appear here once games finish.")
-            else LazyRow(Modifier.focusRestorerCompat(), contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(recent, key = { it.id }) { g ->
-                    GameCard(g, zone, settings.use24h, onClick = { onReplay(g) }, favourite = settings.isFavourite(g))
-                }
-            }
-        }
         val sites = com.fitztv.sports.ReplaySites.of(sport)
         if (sites.isNotEmpty()) {
             item { SectionTitle("Replay sites") }
@@ -87,6 +78,15 @@ fun ReplaysScreen(app: FitzApp, sport: Sport?, onReplay: (Game) -> Unit) {
                             }
                         }
                     }
+                }
+            }
+        }
+        item { SectionTitle("Recent games  ${recent.size}") }
+        item {
+            if (recent.isEmpty()) EmptyHint("No finished games yet", "Results from the past week appear here once games finish.")
+            else LazyRow(Modifier.focusRestorerCompat(), contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                items(recent, key = { it.id }) { g ->
+                    GameCard(g, zone, settings.use24h, onClick = { onReplay(g) }, favourite = settings.isFavourite(g))
                 }
             }
         }
