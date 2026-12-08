@@ -26,4 +26,9 @@ class AndroidVideoOpener(private val context: Context) : VideoOpener {
         )
         tries.firstOrNull { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false) }
     }
+
+    /** Open a web page in the system browser. */
+    fun openUrl(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
 }

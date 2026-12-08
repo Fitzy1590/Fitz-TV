@@ -91,6 +91,18 @@ fun ReplaysTab(app: FitzApp, sport: Sport?, onReplay: (Game) -> Unit) {
             Text("Results from the past week appear here once games finish.", color = Neon.TextDim, fontSize = 14.sp)
         }
         items(recent, key = { "g:" + it.id }) { g -> GameCard(g, settings, onClick = { onReplay(g) }, onLongClick = { onReplay(g) }) }
+        val sites = com.fitztv.sports.ReplaySites.of(sport)
+        if (sites.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Replay sites") }
+            items(sites, key = { "site:" + it.url }) { s ->
+                NeonCard(onClick = { com.fitztv.sports.AndroidVideoOpener(context).openUrl(s.url) }, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(s.name, color = Neon.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(s.host + " • opens in browser", color = Neon.TextDim, fontSize = 12.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
         item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Replay library  ${library.size}") }
         if (library.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             Text("Sport categories in your provider's on-demand section show up here.", color = Neon.TextDim, fontSize = 14.sp)

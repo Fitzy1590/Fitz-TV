@@ -71,6 +71,25 @@ fun ReplaysScreen(app: FitzApp, sport: Sport?, onReplay: (Game) -> Unit) {
                 }
             }
         }
+        val sites = com.fitztv.sports.ReplaySites.of(sport)
+        if (sites.isNotEmpty()) {
+            item { SectionTitle("Replay sites") }
+            item {
+                LazyRow(Modifier.focusRestorerCompat(), contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items(sites, key = { it.url }) { s ->
+                        NeonSurface(
+                            onClick = { com.fitztv.sports.AndroidVideoOpener(context).openUrl(s.url) },
+                            modifier = Modifier.width(300.dp).height(88.dp),
+                        ) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(s.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(s.host + " · opens in browser", fontSize = 12.sp, color = Neon.TextDim, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item { SectionTitle("Replay library  ${library.size}") }
         if (library.isEmpty()) item {
             EmptyHint("No replays in your provider's library", "Sport categories in your Xtream / M3U on-demand section show up here.")
