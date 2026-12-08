@@ -1,6 +1,6 @@
 # Fitz TV Windows: Progress
 
-Last updated: 2026-11-13 · Phase 5 partly done. Next: on Windows run `dotnet build`, fix XAML/C# errors, then the libmpv spike.
+Last updated: 2026-12-08 · Vote 2026-12-08 (SPEC.md section 7): WinUI app frozen; rewrite as Compose Desktop `:desktop` on a shared Kotlin core. Planning complete. Next: phase D0.
 
 ## Votes (recorded)
 - [x] 1A Multi-pane Fluent grid + Theater toggle
@@ -50,3 +50,17 @@ Last updated: 2026-11-13 · Phase 5 partly done. Next: on Windows run `dotnet bu
 - The Stop hook runs `dotnet build`; it needs the .NET SDK, so it will fail on machines without it
   (such as this Linux session). Run Claude from `windows/` on Windows for the hook to behave.
 - Hooks in `windows/.claude/` load only when Claude is started from `windows/`.
+
+## Phase 7: Kotlin desktop rewrite (vote 2026-12-08, SPEC.md section 7)
+Votes: 1B mpv + VLC fallback · 2A child window + overlay window · 3B Compose Desktop on shared core · 4A poster Home + multi-pane Watch · 5B zero motion · 6B keep OptiScaler (AMD handheld) · F1 F2 F3 F4 F5 F7 F8.
+- [x] Planning (SPEC.md section 7)
+- [ ] D0 `:shared` JVM module; seams `KeyValueStore`, `AppDirs`, `EngineFactory`, `PlatformHooks`; port `XmltvParser`, `TsSniffer`
+  - Verify: `./gradlew testDebugUnitTest assembleDebug lintDebug` pass; `./gradlew :shared:test` passes.
+- [ ] D1 spike: `:desktop` window, mpv (JNA) in `Canvas`, transparent overlay window, XInput
+  - Verify on the AMD handheld: stream plays with `hwdec-current=d3d11va`; overlay text visible over video; pad moves focus.
+- [ ] D2 sources setup, Home, Watch, Fixtures, VLC fallback (vlcj)
+- [ ] D3 F1 game page (Streams / Box score / Replays) · F4 self-healing streams
+- [ ] D4 F2 scorebug + score cards · F3 catch-up, From start, key moments
+- [ ] D5 F5 multiview (grid / per monitor) · F7 favourites, Prefer, search · F8 settings, themes, diagnostics, updater
+- [ ] D6 package (runtime, libmpv, libVLC, OptiScaler), Clutch Edge, pre-warm, timer; remove `windows/`
+- Needs your OK: CI for `:desktop` means editing `.github/workflows/windows.yml` (workflows are on the protected list).

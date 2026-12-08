@@ -38,4 +38,5 @@ Every user-facing change ships in both apps.
 - Progress and verification checks: `FEATURE_PROGRESS.md`.
 
 ## Windows app
-`windows/` is self-contained (WinUI 3 + libmpv): see `windows/CLAUDE.md` and `windows/SPEC.md`. Start Claude from `windows/` to load its hooks.
+`windows/` (WinUI 3 + libmpv) is frozen: vote 2026-12-08 replaces it with `:desktop` (Compose Desktop on a shared
+`:shared` Kotlin core, libmpv + VLC). Plan: `windows/SPEC.md` section 7; progress: `windows/FEATURE_PROGRESS.md` phase 7. Start Claude from `windows/` to load its hooks.
