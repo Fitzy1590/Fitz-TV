@@ -96,13 +96,13 @@ fun ReplayPane(app: FitzApp, game: Game, onDismiss: () -> Unit, takeFocus: Boole
             }
             official.forEach { v ->
                 add(WatchRow("Official highlights", "▶", v.title, "${v.channel} official" + if (v.durationSec > 0) " · %d:%02d".format(v.durationSec / 60, v.durationSec % 60) else "") {
-                    scope.launch { com.fitztv.sports.Highlights.openVideo(context, v.id) }
+                    scope.launch { com.fitztv.sports.Highlights.openVideo(com.fitztv.sports.AndroidVideoOpener(context), v.id) }
                 })
             }
             com.fitztv.sports.Highlights.kindsFor(game).forEach { k ->
                 add(WatchRow("Highlights on YouTube", "▶", k.label,
                     if (settings.youtubeApiKey.isBlank()) "Opens YouTube search for this game" else "Opens the video in YouTube") {
-                    scope.launch { com.fitztv.sports.Highlights.open(context, game, k, settings.youtubeApiKey) }
+                    scope.launch { com.fitztv.sports.Highlights.open(com.fitztv.sports.AndroidVideoOpener(context), game, k, settings.youtubeApiKey) }
                 })
             }
             clips.forEach { c ->

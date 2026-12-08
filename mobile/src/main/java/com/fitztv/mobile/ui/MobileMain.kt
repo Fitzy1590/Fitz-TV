@@ -106,7 +106,7 @@ fun MobileMain(app: FitzApp) {
     val playGame: (Game) -> Unit = { game ->
         scope.launch {
             finding = true
-            val r = repo.route(context, game)
+            val r = repo.route(game)
             finding = false
             when (r) {
                 is com.fitztv.data.Repository.Route.Streams -> PlaybackQueue.launch(context, r.ranked, 0, game.id)

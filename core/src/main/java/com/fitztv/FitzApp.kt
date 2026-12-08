@@ -1,6 +1,8 @@
 package com.fitztv
 
 import android.app.Application
+import android.content.Context
+import android.content.Intent
 import android.util.Log
 import androidx.work.Configuration
 import com.fitztv.data.Repository
@@ -34,8 +36,13 @@ abstract class FitzApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        settings = SettingsStore(this)
-        repo = Repository(this, settings)
+        val platform = AndroidPlatform(this)
+        com.fitztv.player.PlaybackQueue.launcher = { host -> startScreen(host as Context, playerActivity) }
+        com.fitztv.player.Multiview.opener = { host ->
+            com.fitztv.player.Multiview.activity?.let { startScreen(host as Context, it) }
+        }
+        settings = SettingsStore(platform)
+        repo = Repository(platform, settings)
         updates = com.fitztv.update.Updater(this, settings, updateAsset)
         com.fitztv.record.Recorder.init(this)
         alerts = com.fitztv.alerts.Alerts(this, repo, settings, scope)
@@ -45,7 +52,14 @@ abstract class FitzApp : Application(), Configuration.Provider {
             repo.loadFromDisk()
             repo.refreshIfStale()
         }
+        com.fitztv.player.Multiview.onWindowsChanged = { n -> com.fitztv.data.ConnectionGuard.windowsChanged(this, settings.value, n) }
         RefreshWorker.schedule(this)
+    }
+
+    private fun startScreen(context: Context, screen: Class<*>) {
+        context.startActivity(
+            Intent(context, screen).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or (if (context is android.app.Activity) 0 else Intent.FLAG_ACTIVITY_NEW_TASK))
+        )
     }
 
     override val workManagerConfiguration: Configuration

@@ -43,7 +43,7 @@ class ExoEngine(
     private val multiview: Boolean = false,
     /** Escalated settings for a stream that keeps reconnecting (other User-Agent, bigger buffers). */
     private val tuning: StreamTuning = StreamTuning(),
-) : PlaybackEngine {
+) : AndroidEngine {
     override val name = "ExoPlayer"
 
     private val trackSelector = DefaultTrackSelector(context).apply {

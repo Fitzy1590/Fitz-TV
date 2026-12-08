@@ -97,3 +97,72 @@ fallback. Cache every image on disk by URL hash; never fetch the same crest twic
   The game is found by matching team names in the channel name or current programme; no match means 4 s. Evaluated every 20 s.
 - **Drawer stats** `Core/.../EspnStats`: league standings (win-% bar; points for soccer) and a home win-probability line from the ESPN summary. Win-probability field names are unconfirmed.
 - **Pre-warm** `Engine/StreamPrewarm`: HEAD requests to the next channels in the list on every channel start.
+
+## 7. Vote 2026-12-08: Kotlin desktop rewrite (supersedes sections 1, 3, 3a and the WinUI stack)
+Votes: **1B** libmpv + VLC fallback · **2A** mpv child window + see-through overlay window · **3B** Compose Desktop
+app sharing the Android Kotlin core · **4A** poster Home + multi-pane Watch · **5B** zero motion (kept) ·
+**6B** OptiScaler kept (target device: AMD handheld, no NVIDIA) · features **F1 F2 F3 F4 F5 F7 F8** (F6 mini player not chosen).
+
+### 7.1 Architecture
+- New Gradle module `:shared` (plain Kotlin/JVM, no Android): every Android-free class from `:core`, same packages
+  (`com.fitztv.*`), so `:app` / `:mobile` imports do not change. `:core` keeps the Android parts and depends on `:shared`.
+- New Gradle module `:desktop` (Compose Multiplatform, JVM, Windows target) depends on `:shared`. Lives at repo root
+  `desktop/`. `windows/` (WinUI 3) stays frozen until `:desktop` reaches parity (phase D6), then is removed.
+- Platform seams in `:shared` (interfaces, one Android and one desktop implementation each):
+  `KeyValueStore` (replaces `SharedPreferences` in `Settings`, `ChannelHints`, `StreamTuning` …), `AppDirs`
+  (replaces `context.filesDir` / cache dir), `EngineFactory` (replaces direct `ExoEngine` / `VlcEngine` construction
+  in `PlaybackController`), `PlatformHooks` (Wi-Fi lock, toasts, launching the player).
+- `PlaybackEngine.view: android.view.View` moves to an Android-only sub-interface; the shared interface keeps the
+  playback contract only.
+- Android-only today, to be split or replaced: `XmltvParser` (`android.util.Xml`, replace with a JVM pull parser),
+  `TsSniffer` (media3 `NalUnitUtil`, port the few functions used), `Diagnostics` (MediaStore export stays Android;
+  the log and redaction move to shared), `ConnectionGuard` (Handler/Toast behind `PlatformHooks`).
+  Stays Android-only: `ExoEngine`, `VlcEngine` (Android), `Recorder`, `Updater`, `RefreshWorker`, `Alerts`, `WifiBoost`.
+- Counted 2026-12-08: 22 of 48 `:core` source files import `android.*`/`androidx.*`; most only for `Context`.
+
+### 7.1a One window (user request 2026-12-08)
+Home, Guide/Fixtures, Watch, game page, Settings and the player all live in the one main window; no second
+top-level window. The 2A overlay is an owned, borderless child of that window (not shown in the taskbar or
+Alt+Tab), so it looks like part of the window. Multiview (F5) is a grid inside the window; one-window-per-monitor is dropped.
+Theater (`F`) hides the list and tabs inside the same window; real fullscreen is the same window made borderless.
+
+### 7.1b D0 as built (2026-12-08)
+`:shared` holds data/, sources/, sports/, ui/components, `StreamTuning`, `Moments`, `Multiview`, `PlaybackQueue`, `Highlights`, and
+`Diagnostics` (log + redaction). Seams: `Platform` (files dir, prefs, bundled assets), `VideoOpener` (Highlights), hook fields
+`PlaybackQueue.launcher`, `Multiview.opener`, `Multiview.onWindowsChanged` (host passed as `Any`; Android passes its Context).
+Replaced Android APIs: `XmltvParser` now uses `TinyXml` (own tokenizer), `TsSniffer` uses `H264Sps` (own SPS parser), Base64 and HTML-unescape via JDK.
+D0b: `PlaybackController` and `PlaybackEngine` are in `:shared` too. `EngineHost` seam creates engines and the Wi-Fi lock; `PlaybackEngine.isVlc` replaces `is VlcEngine`; the `View` lives in Android-only `AndroidEngine` (`PlaybackEngine.view` extension).
+Still in `:core` (Android): ExoEngine, VlcEngine, Recorder, Updater, Alerts, RefreshWorker, ConnectionGuard, `DiagnosticsExport`.
+- **mpv engine:** `libmpv-2.dll` through JNA. Video renders into a heavyweight AWT `Canvas` (Compose `SwingPanel`);
+  its HWND is passed as mpv `wid`. Options carry over from section 1 (`hwdec=d3d11va`, `gpu-api=d3d11`, reconnect flags).
+- **VLC fallback:** vlcj 4 with bundled libVLC 3.x, same `Canvas` route. `PlaybackController`'s existing Auto
+  switching (Exo first, then VLC) becomes mpv first, then VLC.
+- **Overlay (2A):** an undecorated, transparent, always-on-top-of-owner Compose `Window` covering the video bounds,
+  moved and resized with the main window. Holds the scorebug, score cards, controls and stream panels.
+  [U] Transparent Compose windows over a D3D11 child HWND on Windows 11: spike first (D1 gate).
+- **Input:** keyboard; gamepad through XInput (JNA, polled ~60 Hz, mapped to the same actions as the Android D-pad),
+  because Compose Desktop has no gamepad API; touch for the handheld screen.
+- **OptiScaler (6B):** keep the bundled `dxgi.dll` proxy, copied beside the bundled runtime's `java.exe`.
+  [U] Whether a dxgi proxy loads into a JVM process, and whether it changes mpv video at all, are untested.
+  mpv `interpolation` and `video-sync=display-resample` stay (work on AMD).
+
+### 7.3 Desktop UI (4A, 5B)
+- Same look as Android style D: Esports teal default + theme picker, Saira Condensed / Saira (`third_party/`), line icons,
+  shared `Palettes`. Sizes tuned for a 7–8 in handheld at 1080p/800p: 44 dp minimum targets, focus = 2 dp accent
+  border or 1.03× scale on every control.
+- **Home:** hero, featured trio, Live now, matchup posters, league logos (as Android).
+- **Watch:** docked channel list (left, collapsible) + video + overlay; `F` / View button = Theater.
+- **Fixtures:** day strip, dense rows, Join live / From start; game page with Streams / Box score / Replays tabs.
+- **Motion (5B):** none. Screen, tab and carousel changes are instant cuts.
+
+### 7.4 Phases (each ends with its gate; nothing advances on an unmet gate)
+- **D0 Shared core split.** Gate: Android `testDebugUnitTest`, `assembleDebug`, `lintDebug` pass unchanged; `:shared` tests run on plain JVM.
+- **D1 Desktop spike.** Window + mpv in `Canvas` + overlay window + XInput, one hard-coded stream.
+  Gate (on the AMD handheld): picture plays with d3d11va, overlay draws over video, pad moves focus. Fail: record result here and re-vote 2A.
+- **D2 Shell + data.** Sources setup (M3U / Xtream / XMLTV), Repository, Home, Watch, Fixtures, VLC fallback.
+- **D3 F1 game page + F4 self-healing** (shared `GameMatcher`, ranking, `PlaybackController` escalation).
+- **D4 F2 scorebug + score cards, F3 catch-up / From start / key moments** in the overlay.
+- **D5 F5 multiview** (grid, or one window per monitor; connection-limit guard), **F7** favourites / Prefer / search,
+  **F8** settings, themes, diagnostics export, auto-update from GitHub releases.
+- **D6 Packaging + retire WinUI.** Compose `createDistributable` / MSI with bundled runtime, libmpv, libVLC, OptiScaler;
+  carry over Clutch Edge, pre-warm, 0.5 ms timer; delete `windows/` once parity is checked.

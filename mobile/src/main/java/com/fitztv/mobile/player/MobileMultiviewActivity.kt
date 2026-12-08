@@ -1,5 +1,6 @@
 package com.fitztv.mobile.player
 
+import com.fitztv.player.view
 import androidx.compose.material3.Icon
 import com.fitztv.mobile.ui.Glyph
 
@@ -97,7 +98,7 @@ class MobileMultiviewActivity : ComponentActivity() {
         (controllers.keys - slots.map { it.id }.toSet()).forEach { controllers.remove(it)?.release() }
         slots.forEach { s ->
             if (s.id !in controllers) {
-                val c = PlaybackController(this, app.repo, app.settings, lifecycleScope, multiview = true)
+                val c = PlaybackController(com.fitztv.player.AndroidEngineHost(this), app.repo, app.settings, lifecycleScope, multiview = true)
                 controllers[s.id] = c
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) c.play(s.channels.first(), s.channels)
             }

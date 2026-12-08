@@ -223,7 +223,7 @@ fun SettingsScreen(app: FitzApp) {
                 if (s.diagnostics) "On — keeping the last 400 player and refresh events in memory. Nothing leaves this device" else "Off — nothing is recorded",
             ) { update { it.copy(diagnostics = !it.diagnostics) } }
             SettingRow("Export diagnostic file", exported ?: "One .txt in Downloads: device, settings (secrets redacted) and recent events", action = "Export") {
-                exported = com.fitztv.data.Diagnostics.export(app, app.settings.value, app.repo.channels.value.size)
+                exported = com.fitztv.data.DiagnosticsExport.export(app, app.settings.value, app.repo.channels.value.size)
             }
         }
         item {

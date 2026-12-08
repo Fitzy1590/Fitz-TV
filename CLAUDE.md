@@ -1,23 +1,23 @@
 # Fitz TV
 
-Sports-only IPTV client. Android TV app (`:app`), phone app (`:mobile`), shared logic (`:core`).
+Sports-only IPTV client. Android TV app (`:app`), phone app (`:mobile`), shared logic (`:shared` plain Kotlin/JVM, no Android; `:core` Android glue and players).
 Every user-facing change ships in both apps.
 
 ## Build
 - `./gradlew assembleDebug` — both APKs (debug-signed)
-- `./gradlew testDebugUnitTest` — JVM unit tests (`core/src/test`)
+- `./gradlew :shared:test testDebugUnitTest` — JVM unit tests (`shared/src/test`)
 - `./gradlew lintDebug` — must pass (Stop hook runs it)
 - Needs an Android SDK: `$ANDROID_HOME` or `sdk.dir` in `local.properties` (untracked).
 - CI (`.github/workflows/build.yml`): unit tests + `assembleRelease` on every push; publishes a
   GitHub release with `FitzTV-TV.apk` / `FitzTV-Mobile.apk` (in-app updater + permanent link).
 
 ## Architecture
-- `core/src/main/java/com/fitztv/sources` — Xtream (`XtreamClient`), M3U (`M3uParser`), XMLTV (`XmltvParser`)
-- `core/src/main/java/com/fitztv/data` — parsing results and state: `Repository` (channels, games,
+- `shared/src/main/java/com/fitztv/sources` — Xtream (`XtreamClient`), M3U (`M3uParser`), XMLTV (`XmltvParser`)
+- `shared/src/main/java/com/fitztv/data` — parsing results and state: `Repository` (channels, games,
   EPG, refresh passes), `GameMatcher` (game→channel + verdicts), `StreamProbe`/`TsSniffer`
   (quality), `LiveInference`, `ChannelHints`, `Settings`
-- `core/src/main/java/com/fitztv/sports` — schedules (ESPN, TheSportsDB), live stats, leagues
-- `core/src/main/java/com/fitztv/player` — streaming: `PlaybackController` (watchdog, failover,
+- `shared/src/main/java/com/fitztv/sports` — schedules (ESPN, TheSportsDB), live stats, leagues
+- `core/src/main/java/com/fitztv/player` (+ `shared/…/player`: `StreamTuning`, `Moments`, `Multiview`, `PlaybackQueue`) — streaming: `PlaybackController` (watchdog, failover,
   upgrade), `ExoEngine` (Media3), `VlcEngine` (fallback), `Multiview`, `PlaybackQueue`
 - `app/src/main/java/com/fitztv/ui` — TV views (Compose for TV); `app/…/player` — TV player activities
 - `mobile/src/main/java/com/fitztv/mobile/ui` — phone views (Material 3)
@@ -38,4 +38,5 @@ Every user-facing change ships in both apps.
 - Progress and verification checks: `FEATURE_PROGRESS.md`.
 
 ## Windows app
-`windows/` is self-contained (WinUI 3 + libmpv): see `windows/CLAUDE.md` and `windows/SPEC.md`. Start Claude from `windows/` to load its hooks.
+`windows/` (WinUI 3 + libmpv) is frozen: vote 2026-12-08 replaces it with `:desktop` (Compose Desktop on a shared
+`:shared` Kotlin core, libmpv + VLC). Plan: `windows/SPEC.md` section 7; progress: `windows/FEATURE_PROGRESS.md` phase 7. Start Claude from `windows/` to load its hooks.

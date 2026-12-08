@@ -177,7 +177,7 @@ class PlayerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver, android.content.IntentFilter(ACTION_PIP), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        controller = PlaybackController(this, app.repo, app.settings, lifecycleScope)
+        controller = PlaybackController(com.fitztv.player.AndroidEngineHost(this), app.repo, app.settings, lifecycleScope)
         lifecycleScope.launch {
             app.alerts.events.collect { a ->
                 if (a.game.id == PlaybackQueue.gameId) return@collect
@@ -272,7 +272,7 @@ class PlayerActivity : ComponentActivity() {
     private fun playGame(game: Game) {
         lifecycleScope.launch {
             controller.flash("Finding the best stream…")
-            val route = app.repo.route(this@PlayerActivity, game)
+            val route = app.repo.route(game)
             val matches = (route as? com.fitztv.data.Repository.Route.Streams)?.ranked.orEmpty()
             if (matches.isEmpty()) {
                 overlay.update { it.copy(panel = Panel.NONE) }
