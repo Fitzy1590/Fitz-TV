@@ -1,6 +1,6 @@
 package com.fitztv.data
 
-import android.content.Context
+import com.fitztv.platform.Platform
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CompletableDeferred
@@ -36,8 +36,8 @@ data class StreamInfo(
  *  - otherwise the channel name's quality tags (4K / FHD / 50fps …) are used.
  * Results stay on the device.
  */
-class StreamProbe(context: Context) {
-    private val file = File(context.filesDir, "cache/streams.json")
+class StreamProbe(platform: Platform) {
+    private val file = File(platform.filesDir, "cache/streams.json")
     private val json = Json { ignoreUnknownKeys = true }
     private val known = ConcurrentHashMap<String, StreamInfo>()
     /** channel id -> time it last failed to play. */

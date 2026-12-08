@@ -208,7 +208,7 @@ fun SettingsTab(app: FitzApp, onEditFavs: () -> Unit) {
                 if (s.diagnostics) "Turn off" else "Turn on",
             ) { update { it.copy(diagnostics = !it.diagnostics) } }
             Row2("Export diagnostic file", exported ?: "One .txt in Downloads: device, settings (secrets redacted) and recent events", "Export") {
-                exported = com.fitztv.data.Diagnostics.export(app, app.settings.value, app.repo.channels.value.size)
+                exported = com.fitztv.data.DiagnosticsExport.export(app, app.settings.value, app.repo.channels.value.size)
             }
         }
         item {

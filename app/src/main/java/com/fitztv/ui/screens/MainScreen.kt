@@ -94,7 +94,7 @@ fun MainScreen(app: FitzApp) {
     val playGame: (Game) -> Unit = { game ->
         scope.launch {
             // Every matching stream, best resolution/fps first.
-            when (val r = repo.route(context, game)) {
+            when (val r = repo.route(game)) {
                 is com.fitztv.data.Repository.Route.Streams -> PlaybackQueue.launch(context, r.ranked, 0, game.id)
                 com.fitztv.data.Repository.Route.None -> pickerFor = game
             }

@@ -1,6 +1,6 @@
 package com.fitztv.data
 
-import android.content.Context
+import com.fitztv.platform.Platform
 import com.fitztv.sports.Leagues
 import com.fitztv.sports.Text
 import kotlinx.coroutines.Dispatchers
@@ -23,8 +23,8 @@ import java.util.concurrent.ConcurrentHashMap
  * One request per league per day (rate-limited, background), matched to our games by both teams
  * and date, cached on disk. Games without one use the generated matchup art in the UI.
  */
-class ArtStore(context: Context) {
-    private val file = File(context.filesDir, "cache/art.json")
+class ArtStore(platform: Platform) {
+    private val file = File(platform.filesDir, "cache/art.json")
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     /** game id -> thumbnail url ("" = looked, none). */
     private val thumbs = ConcurrentHashMap<String, String>()

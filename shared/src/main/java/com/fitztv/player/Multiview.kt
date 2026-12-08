@@ -1,7 +1,5 @@
 package com.fitztv.player
 
-import android.content.Context
-import android.content.Intent
 import com.fitztv.data.Channel
 import com.fitztv.data.Game
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,8 +14,12 @@ object Multiview {
     private val _slots = MutableStateFlow<List<MultiviewSlot>>(emptyList())
     val slots: StateFlow<List<MultiviewSlot>> = _slots
 
-    /** Multiview screen of the running app (set by the TV / phone app). */
-    var activity: Class<out android.app.Activity>? = null
+    /** Multiview screen of the running app (set by the TV / phone app; an Activity class on Android). */
+    var activity: Class<*>? = null
+    /** Called with the window count after a window is added (Android: connection-limit warning). */
+    @Volatile var onWindowsChanged: ((Int) -> Unit)? = null
+    /** Opens the multiview screen; [host] is the launching Context on Android. Set by the host app. */
+    @Volatile var opener: ((host: Any) -> Unit)? = null
 
     fun add(slot: MultiviewSlot): Boolean {
         val cur = _slots.value
@@ -44,15 +46,9 @@ object Multiview {
 
     fun clear() { _slots.value = emptyList() }
 
-    private fun warnIfOverLimit() {
-        val app = com.fitztv.FitzApp.instance
-        com.fitztv.data.ConnectionGuard.windowsChanged(app, app.settings.value, _slots.value.size)
-    }
+    private fun warnIfOverLimit() { onWindowsChanged?.invoke(_slots.value.size) }
 
-    fun open(context: Context) {
-        val a = activity ?: return
-        context.startActivity(Intent(context, a).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or (if (context is android.app.Activity) 0 else Intent.FLAG_ACTIVITY_NEW_TASK)))
-    }
+    fun open(host: Any) { opener?.invoke(host) }
 
     fun slotFor(game: Game?, channels: List<Channel>, index: Int = 0): MultiviewSlot? {
         if (channels.isEmpty()) return null

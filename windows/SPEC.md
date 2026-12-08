@@ -120,7 +120,18 @@ app sharing the Android Kotlin core · **4A** poster Home + multi-pane Watch · 
   Stays Android-only: `ExoEngine`, `VlcEngine` (Android), `Recorder`, `Updater`, `RefreshWorker`, `Alerts`, `WifiBoost`.
 - Counted 2026-12-08: 22 of 48 `:core` source files import `android.*`/`androidx.*`; most only for `Context`.
 
-### 7.2 Desktop playback (1B, 2A)
+### 7.1a One window (user request 2026-12-08)
+Home, Guide/Fixtures, Watch, game page, Settings and the player all live in the one main window; no second
+top-level window. The 2A overlay is an owned, borderless child of that window (not shown in the taskbar or
+Alt+Tab), so it looks like part of the window. Multiview (F5) is a grid inside the window; one-window-per-monitor is dropped.
+Theater (`F`) hides the list and tabs inside the same window; real fullscreen is the same window made borderless.
+
+### 7.1b D0 as built (2026-12-08)
+`:shared` holds data/, sources/, sports/, ui/components, `StreamTuning`, `Moments`, `Multiview`, `PlaybackQueue`, `Highlights`, and
+`Diagnostics` (log + redaction). Seams: `Platform` (files dir, prefs, bundled assets), `VideoOpener` (Highlights), hook fields
+`PlaybackQueue.launcher`, `Multiview.opener`, `Multiview.onWindowsChanged` (host passed as `Any`; Android passes its Context).
+Replaced Android APIs: `XmltvParser` now uses `TinyXml` (own tokenizer), `TsSniffer` uses `H264Sps` (own SPS parser), Base64 and HTML-unescape via JDK.
+Still in `:core` (Android): `PlaybackController` (needs `EngineFactory`, D0b), `PlaybackEngine` (`View`), ExoEngine, VlcEngine, Recorder, Updater, Alerts, RefreshWorker, ConnectionGuard, `DiagnosticsExport`.
 - **mpv engine:** `libmpv-2.dll` through JNA. Video renders into a heavyweight AWT `Canvas` (Compose `SwingPanel`);
   its HWND is passed as mpv `wid`. Options carry over from section 1 (`hwdec=d3d11va`, `gpu-api=d3d11`, reconnect flags).
 - **VLC fallback:** vlcj 4 with bundled libVLC 3.x, same `Canvas` route. `PlaybackController`'s existing Auto

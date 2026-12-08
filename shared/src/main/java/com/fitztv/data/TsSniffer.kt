@@ -1,8 +1,5 @@
 package com.fitztv.data
 
-import androidx.annotation.OptIn
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.container.NalUnitUtil
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import kotlin.math.abs
@@ -126,17 +123,13 @@ object TsSniffer {
     }
 
     /** First H.264 SPS: (height, progressive). */
-    @OptIn(UnstableApi::class)
     private fun h264Sps(b: ByteArray): Pair<Int, Boolean>? {
         var i = 0
         while (i + 4 < b.size) {
             if (b[i] == 0.toByte() && b[i + 1] == 0.toByte() && b[i + 2] == 1.toByte() && (b[i + 3].toInt() and 0x1f) == 7) {
                 var end = i + 4
                 while (end + 3 < b.size && !(b[end] == 0.toByte() && b[end + 1] == 0.toByte() && (b[end + 2] == 1.toByte() || b[end + 2] == 0.toByte()))) end++
-                return runCatching {
-                    val sps = NalUnitUtil.parseSpsNalUnit(b, i + 3, minOf(end, b.size))
-                    sps.height to sps.frameMbsOnlyFlag
-                }.getOrNull()
+                return H264Sps.parse(b, i + 4, minOf(end, b.size))?.let { it.height to it.frameMbsOnly }
             }
             i++
         }

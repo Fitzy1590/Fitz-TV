@@ -1,6 +1,6 @@
 package com.fitztv.data
 
-import android.content.Context
+import com.fitztv.platform.Platform
 import com.fitztv.sports.Text
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -14,11 +14,11 @@ import java.util.concurrent.TimeUnit
  * games: "NBL was great on AU: ESPN 1080p50 last time". Event-slot channels that get renamed
  * every day aren't remembered — their names already say what they show. Stored on the device only.
  */
-class ChannelHints(context: Context) {
+class ChannelHints(platform: Platform) {
     @Serializable
     data class Hint(val plays: Int = 0, val bestHeight: Int = 0, val bestFps: Float = 0f, val lastAt: Long = 0)
 
-    private val file = File(context.filesDir, "cache/channel-hints.json")
+    private val file = File(platform.filesDir, "cache/channel-hints.json")
     private val json = Json { ignoreUnknownKeys = true }
     /** "lg:<league>" / "tm:<sport>:<team>" -> channel key -> hint. */
     private val data = ConcurrentHashMap<String, MutableMap<String, Hint>>()
@@ -32,7 +32,7 @@ class ChannelHints(context: Context) {
 
     // ---- category learning from watch time ----------------------------------------------
 
-    private val catFile = File(context.filesDir, "cache/category-watch.json")
+    private val catFile = File(platform.filesDir, "cache/category-watch.json")
     private val learner = CategoryLearner(runCatching { json.decodeFromString<Map<String, Map<String, CategoryLearner.Stat>>>(catFile.readText()) }.getOrDefault(emptyMap()))
 
     private fun scopes(g: Game) = listOf("lg:${g.league}", "sp:${g.sport}")

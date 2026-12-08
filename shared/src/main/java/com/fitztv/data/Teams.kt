@@ -1,6 +1,6 @@
 package com.fitztv.data
 
-import android.content.Context
+import com.fitztv.platform.Platform
 import com.fitztv.sports.Leagues
 import com.fitztv.sports.Sport
 import kotlinx.coroutines.Dispatchers
@@ -28,8 +28,8 @@ data class Team(val name: String, val league: String, val sport: Sport, val logo
 private data class TeamFile(val savedAt: Long, val teams: List<Team>)
 
 /** Every team in every supported league, for picking favourites. Refreshed weekly. */
-class TeamDirectory(context: Context, private val logos: LogoStore) {
-    private val file = File(context.filesDir, "cache/teams.json")
+class TeamDirectory(platform: Platform, private val logos: LogoStore) {
+    private val file = File(platform.filesDir, "cache/teams.json")
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
     private val _teams = MutableStateFlow<List<Team>>(emptyList())

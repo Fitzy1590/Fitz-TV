@@ -1,6 +1,6 @@
 package com.fitztv.data
 
-import android.content.Context
+import com.fitztv.platform.Platform
 import java.text.Normalizer
 
 /**
@@ -61,18 +61,18 @@ class LogoIndex(lines: List<String>) {
 
 object ChannelLogos {
     @Volatile private var index: LogoIndex? = null
-    @Volatile private var app: Context? = null
+    @Volatile private var app: Platform? = null
 
     /** Remember the app context and warm the bundled name index in the background. */
-    fun init(context: Context) {
-        app = context.applicationContext
+    fun init(platform: Platform) {
+        app = platform
         Thread { load() }.start()
     }
 
     @Synchronized private fun load(): LogoIndex? {
         index?.let { return it }
         val c = app ?: return null
-        index = runCatching { LogoIndex(c.assets.open("channel_logos.txt").bufferedReader().readLines()) }.getOrNull()
+        index = runCatching { LogoIndex(c.openAsset("channel_logos.txt")!!.bufferedReader().readLines()) }.getOrNull()
         return index
     }
 

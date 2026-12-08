@@ -1,6 +1,6 @@
 package com.fitztv.player
 
-import android.content.Context
+import com.fitztv.platform.Platform
 import com.fitztv.data.Channel
 import com.fitztv.sports.Text
 import kotlinx.serialization.Serializable
@@ -54,8 +54,8 @@ data class StreamTuning(
 }
 
 /** Tunings that rescued a channel before, so it starts steady next time. Stored on the device only. */
-class StreamFixes(context: Context) {
-    private val file = File(context.filesDir, "cache/stream-fixes.json")
+class StreamFixes(platform: Platform) {
+    private val file = File(platform.filesDir, "cache/stream-fixes.json")
     private val json = Json { ignoreUnknownKeys = true }
     private val data = ConcurrentHashMap<String, StreamTuning>().also { m ->
         runCatching { json.decodeFromString<Map<String, StreamTuning>>(file.readText()).forEach { (k, v) -> m[k] = v } }

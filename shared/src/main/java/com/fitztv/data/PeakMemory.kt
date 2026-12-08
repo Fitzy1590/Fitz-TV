@@ -1,6 +1,6 @@
 package com.fitztv.data
 
-import android.content.Context
+import com.fitztv.platform.Platform
 import com.fitztv.sports.Text
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -14,11 +14,11 @@ import java.util.concurrent.ConcurrentHashMap
  * counted per weekday and two-hour slot with a 14-day half-life. A category with repeated
  * stalls in the current slot ranks lower within its resolution class. Stored on the device only.
  */
-class PeakMemory(context: Context) {
+class PeakMemory(platform: Platform) {
     @Serializable
     data class Stat(val count: Double = 0.0, val at: Long = 0)
 
-    private val file = File(context.filesDir, "cache/peak-memory.json")
+    private val file = File(platform.filesDir, "cache/peak-memory.json")
     private val json = Json { ignoreUnknownKeys = true }
     private val data = ConcurrentHashMap<String, Stat>().also { m ->
         runCatching { json.decodeFromString<Map<String, Stat>>(file.readText()).forEach { (k, v) -> m[k] = v } }

@@ -1,11 +1,5 @@
 package com.fitztv.data
 
-import android.content.ContentValues
-import android.content.Context
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
-import java.io.File
 import java.time.Instant
 import java.util.ArrayDeque
 
@@ -47,13 +41,11 @@ object Diagnostics {
     /** Source host only (no path or credentials), for the report. */
     private fun hostOf(url: String) = runCatching { java.net.URI(url).host }.getOrNull() ?: "?"
 
-    fun report(context: Context, s: AppSettings, channelCount: Int): String = buildString {
+    fun report(device: String, app: String?, s: AppSettings, channelCount: Int): String = buildString {
         appendLine("Fitz TV diagnostic report")
         appendLine("Created: ${Instant.now()}")
-        appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()?.let {
-            appendLine("App: ${context.packageName} ${it.versionName}")
-        }
+        appendLine("Device: $device")
+        app?.let { appendLine("App: $it") }
         appendLine("Channels loaded: $channelCount")
         appendLine("Sources: " + s.sources.joinToString { "${it.type}@${hostOf(it.url)}" }.ifBlank { "none" })
         appendLine("Engine=${s.engine} format=${s.xtreamFormat} buffer=${s.bufferSeconds}s tunnelling=${s.tunneling} selfHeal=${s.selfHeal} frameRateMatch=${s.matchFrameRate}")
@@ -64,27 +56,5 @@ object Diagnostics {
         appendLine("Events (oldest first, last $MAX max):")
         val copy = synchronized(events) { events.toList() }
         if (copy.isEmpty()) appendLine("(none recorded; turn Diagnostics on, reproduce the problem, then export)") else copy.forEach { appendLine(it) }
-    }
-
-    /** Writes the report to Downloads (API 29+) or the app's files folder. Returns a place the user can find. */
-    fun export(context: Context, s: AppSettings, channelCount: Int): String {
-        val name = "FitzTV-diagnostic-${System.currentTimeMillis() / 1000}.txt"
-        val text = sanitize(report(context, s, channelCount))
-        return runCatching {
-            if (Build.VERSION.SDK_INT >= 29) {
-                val v = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, name)
-                    put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-                }
-                val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
-                context.contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) }
-                "Saved to Downloads/$name"
-            } else {
-                val f = File(context.getExternalFilesDir(null) ?: context.filesDir, name)
-                f.writeText(text)
-                "Saved to ${f.absolutePath}"
-            }
-        }.getOrElse { "Export failed: ${it.javaClass.simpleName}" }
     }
 }

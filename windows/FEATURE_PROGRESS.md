@@ -54,7 +54,8 @@ Last updated: 2026-12-08 · Vote 2026-12-08 (SPEC.md section 7): WinUI app froze
 ## Phase 7: Kotlin desktop rewrite (vote 2026-12-08, SPEC.md section 7)
 Votes: 1B mpv + VLC fallback · 2A child window + overlay window · 3B Compose Desktop on shared core · 4A poster Home + multi-pane Watch · 5B zero motion · 6B keep OptiScaler (AMD handheld) · F1 F2 F3 F4 F5 F7 F8.
 - [x] Planning (SPEC.md section 7)
-- [ ] D0 `:shared` JVM module; seams `KeyValueStore`, `AppDirs`, `EngineFactory`, `PlatformHooks`; port `XmltvParser`, `TsSniffer`
+- [~] D0 `:shared` JVM module (SPEC.md 7.1b). Done: module, 5 seams, `XmltvParser` (TinyXml) and `TsSniffer` (H264Sps) ported, `Highlights`/`Multiview`/`PlaybackQueue`/`Diagnostics` split, 24 tests pass on JVM (`./gradlew :shared:test`). Android build/lint: see below. Left (D0b): `PlaybackController` + `PlaybackEngine` into `:shared` via an `EngineHost` seam.
+  - One window (user request): everything inside the main window; overlay is an owned child; multiview is an in-window grid (SPEC.md 7.1a).
   - Verify: `./gradlew testDebugUnitTest assembleDebug lintDebug` pass; `./gradlew :shared:test` passes.
 - [ ] D1 spike: `:desktop` window, mpv (JNA) in `Canvas`, transparent overlay window, XInput
   - Verify on the AMD handheld: stream plays with `hwdec-current=d3d11va`; overlay text visible over video; pad moves focus.

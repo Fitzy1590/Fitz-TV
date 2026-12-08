@@ -1,9 +1,7 @@
 package com.fitztv.sources
 
-import android.util.Xml
 import com.fitztv.data.EpgProgram
 import com.fitztv.data.Http
-import org.xmlpull.v1.XmlPullParser
 import java.io.BufferedInputStream
 import java.io.InputStream
 import java.time.OffsetDateTime
@@ -27,9 +25,6 @@ object XmltvParser {
         buffered.reset()
         val stream = if (gz) GZIPInputStream(buffered, 64 * 1024) else buffered
 
-        val parser = Xml.newPullParser()
-        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
-        parser.setInput(stream, null)
         val out = ArrayList<EpgProgram>()
         var chan: String? = null
         var start = 0L
@@ -37,25 +32,27 @@ object XmltvParser {
         var title = ""
         var desc = ""
         var keep = false
-        var event = parser.eventType
-        while (event != XmlPullParser.END_DOCUMENT) {
-            if (event == XmlPullParser.START_TAG) {
-                when (parser.name) {
-                    "programme" -> {
-                        chan = parser.getAttributeValue(null, "channel")
-                        start = time(parser.getAttributeValue(null, "start"))
-                        stop = time(parser.getAttributeValue(null, "stop"))
-                        keep = chan != null && chan in wantedIds && stop >= from && start <= to
-                        title = ""; desc = ""
-                    }
-                    "title" -> if (keep && title.isEmpty()) title = parser.nextText().orEmpty()
-                    "desc" -> if (keep && desc.isEmpty()) desc = parser.nextText().orEmpty().take(300)
+        val xml = TinyXml(stream.bufferedReader(Charsets.UTF_8))
+        while (true) {
+            val t = xml.next() ?: break
+            if (t.end) {
+                if (t.name == "programme") {
+                    if (keep && title.isNotBlank()) out += EpgProgram(chan!!, title.trim(), desc.trim(), start, stop)
+                    keep = false
                 }
-            } else if (event == XmlPullParser.END_TAG && parser.name == "programme") {
-                if (keep && title.isNotBlank()) out += EpgProgram(chan!!, title.trim(), desc.trim(), start, stop)
-                keep = false
+                continue
             }
-            event = parser.next()
+            when (t.name) {
+                "programme" -> {
+                    chan = t.attrs["channel"]
+                    start = time(t.attrs["start"])
+                    stop = time(t.attrs["stop"])
+                    keep = chan != null && chan in wantedIds && stop >= from && start <= to
+                    title = ""; desc = ""
+                }
+                "title" -> { val x = xml.text(); if (keep && title.isEmpty()) title = x }
+                "desc" -> { val x = xml.text(); if (keep && desc.isEmpty()) desc = x.take(300) }
+            }
         }
         return out
     }

@@ -58,12 +58,12 @@ object SyncCode {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     fun export(s: AppSettings): String =
-        PREFIX + android.util.Base64.encodeToString(json.encodeToString(s).toByteArray(), android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE)
+        PREFIX + java.util.Base64.getUrlEncoder().encodeToString(json.encodeToString(s).toByteArray())
 
     /** Returns the imported settings, or null if the code isn't valid. */
     fun import(code: String, store: SettingsStore): AppSettings? = runCatching {
         val body = code.trim().substringAfter(PREFIX)
-        val incoming = json.decodeFromString<AppSettings>(String(android.util.Base64.decode(body, android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE)))
+        val incoming = json.decodeFromString<AppSettings>(String(java.util.Base64.getUrlDecoder().decode(body)))
         store.update { cur ->
             incoming.copy(
                 // Merge sources and favourites rather than wiping what's already on this device.

@@ -1,6 +1,6 @@
 package com.fitztv.data
 
-import android.content.Context
+import com.fitztv.platform.Platform
 import com.fitztv.sources.M3uParser
 import com.fitztv.sources.XmltvParser
 import com.fitztv.sources.XtreamClient
@@ -35,12 +35,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Serializable
 private data class Cache<T>(val savedAt: Long, val items: List<T>)
 
-class Repository(context: Context, private val settings: SettingsStore) {
-    val probe = StreamProbe(context)
-    val logos = LogoStore(context)
-    val teams = TeamDirectory(context, logos)
+class Repository(platform: Platform, private val settings: SettingsStore) {
+    val probe = StreamProbe(platform)
+    val logos = LogoStore(platform)
+    val teams = TeamDirectory(platform, logos)
 
-    private val dir = File(context.filesDir, "cache").apply { mkdirs() }
+    private val dir = File(platform.filesDir, "cache").apply { mkdirs() }
     private val json = Json { ignoreUnknownKeys = true }
 
     private val _channels = MutableStateFlow<List<Channel>>(emptyList())
@@ -68,14 +68,14 @@ class Repository(context: Context, private val settings: SettingsStore) {
     @Volatile private var epgSavedAt = 0L
 
     /** Fixture artwork (matchup thumbnails). */
-    val art = ArtStore(context)
+    val art = ArtStore(platform)
 
     /** Channels that played a league / team well before (hints for later games). */
-    val hints = ChannelHints(context)
+    val hints = ChannelHints(platform)
     /** Tunings that rescued a channel that kept reconnecting. */
-    val fixes = com.fitztv.player.StreamFixes(context)
+    val fixes = com.fitztv.player.StreamFixes(platform)
     /** When provider categories tend to stall (weekday / time of day). */
-    val peaks = PeakMemory(context)
+    val peaks = PeakMemory(platform)
 
     @Volatile var matcher: GameMatcher = GameMatcher(emptyList(), emptyMap())
         private set
@@ -605,7 +605,7 @@ class Repository(context: Context, private val settings: SettingsStore) {
     }
 
     /** How to watch a game: every matching IPTV stream, best resolution / frame rate first. */
-    suspend fun route(context: android.content.Context, game: Game): Route {
+    suspend fun route(game: Game): Route {
         val ranked = rankedStreams(game)
         return if (ranked.isNotEmpty()) Route.Streams(ranked) else Route.None
     }

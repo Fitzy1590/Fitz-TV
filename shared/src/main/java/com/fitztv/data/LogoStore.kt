@@ -1,6 +1,6 @@
 package com.fitztv.data
 
-import android.content.Context
+import com.fitztv.platform.Platform
 import com.fitztv.sports.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -35,8 +35,8 @@ data class ThemeArt(val team: String, val url: String, val logo: String?)
  * Team name -> badge URL. Learns from every schedule download and team list, and looks up
  * anything still missing on TheSportsDB (by team name only). Kept on the device.
  */
-class LogoStore(context: Context) {
-    private val file = File(context.filesDir, "cache/logos.json")
+class LogoStore(platform: Platform) {
+    private val file = File(platform.filesDir, "cache/logos.json")
     private val json = Json { ignoreUnknownKeys = true }
     private val logos = ConcurrentHashMap<String, String>()
     private val misses = ConcurrentHashMap<String, Long>()

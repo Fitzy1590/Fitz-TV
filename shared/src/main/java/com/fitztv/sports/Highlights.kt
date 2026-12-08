@@ -1,9 +1,5 @@
 package com.fitztv.sports
 
-import android.app.SearchManager
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import com.fitztv.data.Game
 import com.fitztv.data.Http
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +14,12 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+/** Opens YouTube (app, TV app or browser) on this device. */
+interface VideoOpener {
+    fun watch(id: String)
+    fun search(query: String)
+}
 
 /** A highlight clip that plays inside the app (from ESPN's game summary). */
 data class Clip(val title: String, val url: String, val durationSec: Int, val thumb: String?, val publishedAt: Long = 0)
@@ -130,7 +132,7 @@ object Highlights {
             val hits = (root["items"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { item ->
                 val id = (item["id"] as? JsonObject)?.str("videoId") ?: return@mapNotNull null
                 val sn = item["snippet"] as? JsonObject ?: return@mapNotNull null
-                val title = sn.str("title")?.let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_LEGACY).toString() } ?: return@mapNotNull null
+                val title = sn.str("title")?.let { unescapeHtml(it) } ?: return@mapNotNull null
                 val n = Text.norm(title)
                 if (!(com.fitztv.data.TeamKeys.mentioned(n, hk) && com.fitztv.data.TeamKeys.mentioned(n, ak))) return@mapNotNull null
                 val thumb = ((sn["thumbnails"] as? JsonObject)?.get("medium") as? JsonObject)?.str("url")
@@ -159,13 +161,13 @@ object Highlights {
     }
 
     /** Opens an official video in the YouTube app (or SmartTube / browser). */
-    suspend fun openVideo(context: Context, id: String) = withContext(Dispatchers.Main) { watch(context, id) }
+    suspend fun openVideo(opener: VideoOpener, id: String) = withContext(Dispatchers.Main) { opener.watch(id) }
 
     /** Opens YouTube on the best match: the video itself with an API key, otherwise search results. */
-    suspend fun open(context: Context, game: Game, kind: HighlightKind, apiKey: String) {
+    suspend fun open(opener: VideoOpener, game: Game, kind: HighlightKind, apiKey: String) {
         val q = query(game, kind)
         val id = if (apiKey.isNotBlank()) findVideo(q, apiKey, game) else null
-        withContext(Dispatchers.Main) { if (id != null) watch(context, id) else search(context, q) }
+        withContext(Dispatchers.Main) { if (id != null) opener.watch(id) else opener.search(q) }
     }
 
     private fun findVideo(q: String, key: String, game: Game): String? = runCatching {
@@ -183,24 +185,12 @@ object Highlights {
         (best?.get("id") as? JsonObject)?.str("videoId")
     }.getOrNull()
 
-    private fun watch(context: Context, id: String) {
-        val tries = listOf(
-            Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:$id")),
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$id")),
-        )
-        tries.firstOrNull { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false) }
-    }
-
-    private fun search(context: Context, q: String) {
-        val enc = Uri.encode(q)
-        val tries = listOf(
-            // Android TV YouTube app
-            Intent(Intent.ACTION_SEARCH).setPackage("com.google.android.youtube.tv").putExtra(SearchManager.QUERY, q),
-            // Phone YouTube app
-            Intent(Intent.ACTION_SEARCH).setPackage("com.google.android.youtube").putExtra(SearchManager.QUERY, q),
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$enc")),
-        )
-        tries.firstOrNull { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false) }
+    /** YouTube titles arrive HTML-escaped ("Rockets &amp; Spurs", "it&#39;s"). */
+    private fun unescapeHtml(t: String): String = Regex("&(#x[0-9a-fA-F]+|#\\d+|amp|lt|gt|quot|apos);").replace(t) { m ->
+        when (val e = m.groupValues[1]) {
+            "amp" -> "&"; "lt" -> "<"; "gt" -> ">"; "quot" -> "\""; "apos" -> "'"
+            else -> (if (e[1] == 'x') e.drop(2).toIntOrNull(16) else e.drop(1).toIntOrNull())?.let { String(Character.toChars(it)) } ?: m.value
+        }
     }
 
     private fun JsonObject.str(k: String): String? =

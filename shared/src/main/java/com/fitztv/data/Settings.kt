@@ -1,6 +1,6 @@
 package com.fitztv.data
 
-import android.content.Context
+import com.fitztv.platform.Platform
 import com.fitztv.sports.Sport
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -124,8 +124,8 @@ private fun teamCore(s: String): String =
     com.fitztv.sports.Text.norm(s).trim().split(' ').filter { it.isNotEmpty() && it !in clubWords }.joinToString(" ")
 
 /** Tiny SharedPreferences-backed store. Nothing ever leaves the device. */
-class SettingsStore(context: Context) {
-    private val prefs = context.getSharedPreferences("fitz", Context.MODE_PRIVATE)
+class SettingsStore(platform: Platform) {
+    private val prefs = platform.prefs("fitz")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     private val _state = MutableStateFlow(load())
@@ -133,13 +133,13 @@ class SettingsStore(context: Context) {
     val value: AppSettings get() = _state.value
 
     private fun load(): AppSettings {
-        val s = prefs.getString("settings", null)
+        val s = prefs.getString("settings")
             ?.let { runCatching { json.decodeFromString<AppSettings>(it) }.getOrNull() }
             ?: return AppSettings(migrations = 4)
         // 1: add Adelaide United, Socceroos, Boomers and Port Adelaide (AFL + AFLW) to My teams.
         if (s.migrations < 1) {
             val up = s.copy(favoriteTeams = s.favoriteTeams + setOf("Adelaide United", "Socceroos", "Boomers", "Port Adelaide"), migrations = 1)
-            prefs.edit().putString("settings", json.encodeToString(up)).apply()
+            prefs.putString("settings", json.encodeToString(up))
             return migrate2(up)
         }
         return migrate2(s)
@@ -149,7 +149,7 @@ class SettingsStore(context: Context) {
     private fun migrate2(s: AppSettings): AppSettings {
         if (s.migrations >= 2) return migrate3(s)
         val up = s.copy(theme = if (s.theme == "midnight" || s.theme == "neon") "scoreboard" else s.theme, migrations = 2)
-        prefs.edit().putString("settings", json.encodeToString(up)).apply()
+        prefs.putString("settings", json.encodeToString(up))
         return migrate3(up)
     }
 
@@ -157,7 +157,7 @@ class SettingsStore(context: Context) {
     private fun migrate3(s: AppSettings): AppSettings {
         if (s.migrations >= 3) return migrate4(s)
         val up = s.copy(audioBoostDb = if (s.audioBoostDb == 0) 6 else s.audioBoostDb, migrations = 3)
-        prefs.edit().putString("settings", json.encodeToString(up)).apply()
+        prefs.putString("settings", json.encodeToString(up))
         return migrate4(up)
     }
 
@@ -165,7 +165,7 @@ class SettingsStore(context: Context) {
     private fun migrate4(s: AppSettings): AppSettings {
         if (s.migrations >= 4) return s
         val up = s.copy(theme = if (s.theme == "scoreboard") "esports" else s.theme, migrations = 4)
-        prefs.edit().putString("settings", json.encodeToString(up)).apply()
+        prefs.putString("settings", json.encodeToString(up))
         return up
     }
 
@@ -173,6 +173,6 @@ class SettingsStore(context: Context) {
     fun update(block: (AppSettings) -> AppSettings) {
         val next = block(_state.value)
         _state.value = next
-        prefs.edit().putString("settings", json.encodeToString(next)).apply()
+        prefs.putString("settings", json.encodeToString(next))
     }
 }
