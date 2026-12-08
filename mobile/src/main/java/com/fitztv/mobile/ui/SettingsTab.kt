@@ -254,8 +254,10 @@ fun SettingsTab(app: FitzApp, onEditFavs: () -> Unit) {
         }
         item {
             val report by app.repo.guideReport.collectAsState()
-            Row2("Guide status (tap to refresh)", report ?: "Not refreshed since the app opened") { scope.launch { app.repo.refreshSchedule(force = true) } }
+            Row2("Refresh games & scores (sports guide)", report ?: "Not refreshed since the app opened") { scope.launch { app.repo.refreshSchedule(force = true) } }
         }
+        item { Row2("Refresh channels & TV guide", "Provider channel list and programme guide") { scope.launch { app.repo.refreshChannels(quiet = false) } } }
+        item { Row2("Full refresh", "Games, scores, channels and TV guide (installed: build ${app.updates.currentBuild})") { scope.launch { app.repo.refreshIfStale(force = true) } } }
 
         item { SectionHeader("Alerts & reminders") }
         item { Row2("My team is starting", if (s.teamStartAlerts) "On — alert when a favourite team's game begins" else "Off") { update { it.copy(teamStartAlerts = !it.teamStartAlerts) } } }

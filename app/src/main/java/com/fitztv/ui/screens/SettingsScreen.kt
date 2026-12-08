@@ -275,8 +275,10 @@ fun SettingsScreen(app: FitzApp) {
         }
         item {
             val report by app.repo.guideReport.collectAsState()
-            SettingRow("Guide status", report ?: "Not refreshed since the app opened", action = "Refresh") { scope.launch { app.repo.refreshSchedule(force = true) } }
+            SettingRow("Games & scores (sports guide)", report ?: "Not refreshed since the app opened", action = "Refresh games") { scope.launch { app.repo.refreshSchedule(force = true) } }
         }
+        item { SettingRow("Channels & TV guide", "Provider channel list and programme guide", action = "Refresh channels") { scope.launch { app.repo.refreshChannels(quiet = false) } } }
+        item { SettingRow("Everything", "Games, scores, channels and TV guide (installed: build ${app.updates.currentBuild})", action = "Full refresh") { scope.launch { app.repo.refreshIfStale(force = true) } } }
 
         item { SectionTitle("Favourite teams") }
         item {

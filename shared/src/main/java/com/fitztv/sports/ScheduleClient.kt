@@ -27,15 +27,23 @@ object ScheduleClient {
      * @param gapFill also ask TheSportsDB to fill gaps in ESPN-led leagues (slow: rate limited)
      * @param live a live-score refresh: TheSportsDB answers may only be a minute old
      */
+    /** Last failure per league (exception name and message), shown in Settings › Games & scores so a failing feed is visible. */
+    val lastError = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun note(league: String, t: Throwable) {
+        lastError[league] = t.javaClass.simpleName + (t.message?.let { ": " + it.take(70) } ?: "")
+    }
+
     fun fetch(league: League, from: LocalDate, days: Int, gapFill: Boolean = true, live: Boolean = false): List<Game> {
         val games = ArrayList<Game>()
-        league.espnPath?.let { games += runCatching { espn(league, it, from, days) }.getOrDefault(emptyList()) }
-        if (league.espnCricketSeries) games += runCatching { espnCricketSeries(league, from, days) }.getOrDefault(emptyList())
+        lastError.remove(league.name)
+        league.espnPath?.let { games += runCatching { espn(league, it, from, days) }.onFailure { e -> note(league.name, e) }.getOrDefault(emptyList()) }
+        if (league.espnCricketSeries) games += runCatching { espnCricketSeries(league, from, days) }.onFailure { e -> note(league.name, e) }.getOrDefault(emptyList())
         if (Thread.currentThread().isInterrupted) return games
         val useTsdb = league.sportsDbSport != null &&
             if (league.espnCricketSeries) gapFill else games.isEmpty()
         if (useTsdb) {
-            val extra = runCatching { sportsDb(league, from, days, if (live) 60_000L else 10 * 60_000L) }.getOrDefault(emptyList())
+            val extra = runCatching { sportsDb(league, from, days, if (live) 60_000L else 10 * 60_000L) }.onFailure { e -> note(league.name, e) }.getOrDefault(emptyList())
             // TheSportsDB fills gaps only: skip fixtures ESPN already has (same teams within a day).
             games += extra.filter { t -> games.none { e -> sameFixture(e, t) } }
         }
@@ -84,7 +92,7 @@ object ScheduleClient {
                         val events = root["events"] as? JsonArray ?: return@runCatching emptyList()
                         val lgLogo = leagueLogo(root)
                         events.mapNotNull { runCatching { espnEvent(league, it.obj!!, lgLogo) }.getOrNull() }
-                    }.getOrDefault(emptyList())
+                    }.onFailure { e -> note(league.name, e) }.getOrDefault(emptyList())
                 }
             }
             val all = futures.flatMap { f ->
