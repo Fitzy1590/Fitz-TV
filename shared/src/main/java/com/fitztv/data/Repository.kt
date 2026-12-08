@@ -9,6 +9,8 @@ import com.fitztv.sports.Leagues
 import com.fitztv.sports.ScheduleClient
 import com.fitztv.sports.Sport
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -181,6 +183,19 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         }
     }
 
+    /** Network fetches run here, outside the refresh's own coroutines. */
+    private val fetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Runs a blocking fetch and gives up after [timeoutMs]. A call stuck in DNS or a slow socket ignores interrupts,
+     * and with runInterruptible inside withTimeout the caller would wait for it anyway: one stuck league then held the
+     * schedule lock for ever ("Updating today's games…" with Refresh doing nothing). Here the stuck thread is abandoned.
+     */
+    private suspend fun <T> detached(timeoutMs: Long, block: () -> List<T>): List<T> {
+        val job = fetchScope.async { runInterruptible { runCatching(block).getOrDefault(emptyList()) } }
+        return withTimeoutOrNull(timeoutMs) { job.await() } ?: run { job.cancel(); emptyList() }
+    }
+
     /** One pass over the leagues, at most 6 at a time; each league merged as soon as it arrives. */
     /** [replaceWindow]: drop this league's old fixtures in the fetched dates (full pass); otherwise only update / add. */
     private suspend fun pass(jobs: List<Triple<League, LocalDate, Int>>, gapFill: Boolean, timeoutMs: Long, replaceWindow: Boolean): List<Pair<String, List<Game>>> {
@@ -190,9 +205,7 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
             jobs.map { (lg, from, days) ->
                 async {
                     val got = gate.withPermit {
-                        withTimeoutOrNull(timeoutMs) {
-                            runInterruptible(Dispatchers.IO) { runCatching { ScheduleClient.fetch(lg, from, days, gapFill) }.getOrDefault(emptyList()) }
-                        }.orEmpty()
+                        detached(timeoutMs) { ScheduleClient.fetch(lg, from, days, gapFill) }
                     }
                     if (got.isNotEmpty() && !replaceWindow) mergeLeague(lg.name, got, 0L, 0L)
                     else if (got.isNotEmpty()) {
@@ -278,11 +291,7 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         if (active.isEmpty()) return
         val fresh = coroutineScope {
             Leagues.all.filter { it.name in active }.map { lg ->
-                async {
-                    withTimeoutOrNull(15_000) {
-                        runInterruptible(Dispatchers.IO) { runCatching { ScheduleClient.fetch(lg, today.minusDays(1), 2, gapFill = false, live = true) }.getOrDefault(emptyList()) }
-                    }.orEmpty()
-                }
+                async { detached(15_000) { ScheduleClient.fetch(lg, today.minusDays(1), 2, gapFill = false, live = true) } }
             }.awaitAll()
         }.flatten().let { logos.fill(it) }.associateBy { it.id }
         if (fresh.isEmpty()) return
