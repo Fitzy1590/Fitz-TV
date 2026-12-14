@@ -123,6 +123,26 @@ Status key: `[x]` done and verified in CI · `[~]` done, needs device verificati
 - [ ] A2 not started: needs an emulator CI job; `.github/workflows` is on the deny list for agents.
 - Note A5: `goLive()` and `seekToLive()` already exist; remaining work is a visible button state and a speed setting.
 
+## Audit 2026-12-14 (playback hardening; details in `SPEC.md`)
+- [x] Audit: engines, surface path, AFR, audio, focus, memory, release pipeline (`SPEC.md` §3)
+- [x] Governance: `SPEC.md`, CLAUDE.md working style, `.claude/settings.json` (`outputStyle: Concise`, deny
+  `node_modules`/`build`/`*.lock`/`.env*`), `.claude/rules/{media-engine,audio-dsp,memory-reaper}.md`
+- [~] Heap-capped media buffer: `setTargetBufferBytes` from `maxMemory`, time no longer overrides bytes,
+  back buffer 60 s → 15 s (0 in multiview) (`ExoEngine`)
+  - Verify: 4K stream 10 min, `dumpsys meminfo com.fitztv` stays flat; ±3 s rewinds still instant; no new stalls on HD.
+- [~] Focus: `NeonSurface` 1.05× scale + 3 dp theme-accent border
+  - Verify: posters in Home/Fixtures rows don't clip neighbours or the row edge when focused.
+- [x] AFR (refresh-rate matching): already built (`ExoEngine` seamless strategy + `PlayerActivity.matchDisplayMode`)
+- [x] Owner decision 2026-12-14: keep current keymap (▲▼ zap, ◀▶ panels, OK controls); brief keymap not built
+- [ ] Owner decision: Obsidian HUD palette vs voted style D + theme picker (could be one more palette)
+- [ ] Audible focus click (`AudioManager.playSoundEffect`)
+- [ ] Speech EQ `AudioProcessor` (PCM only, off by default)
+- [ ] VLC fallback passthrough (`--spdif`), gated by a setting
+- [ ] Subtitle bottom margin (`SubtitleView`), low priority
+- [ ] `collectAsState()` → `collectAsStateWithLifecycle()` (~20 files; CLAUDE.md rule)
+- [ ] Owner: CI publishes every branch as latest release (edit `build.yml`, agent-denied)
+- Not planned: custom demuxer ring buffer, 3-min WorkManager RAM reaper, scrub thumbnails (reasons in `SPEC.md` §4)
+
 ## Verification baseline (every change)
 - [x] `./gradlew testDebugUnitTest` locally; `:core:testReleaseUnitTest` in CI before building
 - [x] `./gradlew assembleRelease` (CI)

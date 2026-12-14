@@ -62,6 +62,11 @@ class ExoEngine(
 
     private val liveCatchUpPct = settings.liveCatchUpPct
     private val bufferMs = ((if (multiview) 15_000 else settings.bufferSeconds.coerceIn(10, 120) * 1000) * tuning.bufferFactor).toInt()
+    // Buffered media lives on the Java heap (DefaultAllocator byte[]), so a time-only buffer at 4K
+    // bitrates can outgrow a 2-3 GB TV's heap. Cap bytes at a share of the heap; at HD bitrates the
+    // time thresholds still decide. Multiview: up to 4 players share the heap.
+    private val bufferBytes = (Runtime.getRuntime().maxMemory() / if (multiview) 16 else 4)
+        .coerceIn(16L shl 20, 192L shl 20).toInt()
     private val loadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
             /* minBufferMs = */ (bufferMs * 2 / 3).coerceAtLeast(8_000),
@@ -69,9 +74,11 @@ class ExoEngine(
             /* bufferForPlaybackMs = */ tuning.startMs,
             /* bufferForPlaybackAfterRebufferMs = */ tuning.rebufferMs,
         )
-        .setPrioritizeTimeOverSizeThresholds(true)
-        // Keep the last minute in memory so quick 3-second rewinds are instant.
-        .setBackBuffer(60_000, true)
+        .setTargetBufferBytes(bufferBytes)
+        .setPrioritizeTimeOverSizeThresholds(false)
+        // Keep the last 15 s in memory so quick 3-second rewinds are instant (counts against
+        // bufferBytes). Multiview windows never rewind.
+        .setBackBuffer(if (multiview) 0 else 15_000, true)
         .build()
 
     private val retryPolicy = object : DefaultLoadErrorHandlingPolicy(/* minimumLoadableRetryCount = */ 8) {
