@@ -9,7 +9,9 @@ paths: ["app/src/main/java/**/*.kt"]
   `TvLazyRow` / `TvLazyColumn` (deprecated). `androidx.compose.material3` only where tv-material
   has no equivalent (text fields).
 - Focus feedback: every focusable element shows distinct focus with scale ≥ 1.03× or an accent
-  border ≥ 2dp (`NeonSurface` does both). Focus is driven via `FocusRequester`. No glow.
+  border ≥ 2dp. Cards/buttons use `NeonSurface`: 1.05× scale + 3dp theme-accent border. Focus is
+  driven via `FocusRequester`. No glow. Accent comes from the theme picker (`Neon.Purple`), never hardcoded.
+- 0 ms snap: no `animateScrollToItem`/tween on D-pad moves beyond tv-material's built-in focus scale.
 - D-pad memory: wrap channel/category lists (rows/columns of focusables) in
   `Modifier.focusRestorer()` so returning restores the last focused item and scroll position;
   no focus traps (↑ reaches top nav, Back exits).

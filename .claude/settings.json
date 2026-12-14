@@ -1,4 +1,5 @@
 {
+  "outputStyle": "Concise",
   "permissions": {
     "deny": [
       "Read(**/*.jks)",
@@ -6,7 +7,12 @@
       "Read(**/*.keystore)",
       "Read(signing/*.p12)",
       "Read(**/*.pfx)",
-      "Read(./.env)"
+      "Read(./.env)",
+      "Read(node_modules/**)",
+      "Read(build/**)",
+      "Read(**/build/**)",
+      "Read(*.lock)",
+      "Read(./.env*)"
     ]
   },
   "hooks": {
