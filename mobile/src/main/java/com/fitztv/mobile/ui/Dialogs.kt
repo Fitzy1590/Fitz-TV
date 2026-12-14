@@ -75,6 +75,8 @@ fun StreamsContent(app: FitzApp, game: Game, onDismiss: () -> Unit, listMax: and
     var ranked by remember { mutableStateOf<List<Channel>?>(null) }
     LaunchedEffect(game.id) { ranked = app.repo.rankedStreams(game) }
     val m = ranked.orEmpty()
+    val checking by app.repo.probe.checking.collectAsStateWithLifecycle()
+    var rechecking by remember { mutableStateOf(false) }
     val others = remember(m) {
         val ids = m.map { it.id }.toSet()
         app.repo.fallbackChannels(game).filter { it.id !in ids }
@@ -99,6 +101,10 @@ fun StreamsContent(app: FitzApp, game: Game, onDismiss: () -> Unit, listMax: and
                     androidx.compose.material3.FilterChip(selected = false, onClick = {
                         onDismiss(); scope.launch { com.fitztv.player.Launcher.addToMultiview(context, game) }
                     }, label = { Text("Multiview", fontSize = 12.sp) }, leadingIcon = { Icon(Glyph.Multiview, null, modifier = Modifier.size(16.dp)) })
+                    // Measure the top streams again now (one provider connection, a few seconds each).
+                    if (m.isNotEmpty()) androidx.compose.material3.FilterChip(selected = rechecking, onClick = {
+                        if (!rechecking) scope.launch { rechecking = true; ranked = app.repo.recheckStreams(game, m); rechecking = false }
+                    }, label = { Text(if (rechecking) "Checking…" else "Re-check", fontSize = 12.sp) }, leadingIcon = { Icon(Glyph.Refresh, null, modifier = Modifier.size(16.dp)) })
                 }
             }
             if (ranked == null) Text("Ranking streams…", color = Neon.TextDim)
@@ -110,7 +116,7 @@ fun StreamsContent(app: FitzApp, game: Game, onDismiss: () -> Unit, listMax: and
                             if (i < m.size) Pill("#${i + 1}", Neon.Magenta) else Pill(c.sport.label, Neon.TextFaint)
                             Spacer(Modifier.width(8.dp))
                             Text(c.label, fontSize = 14.sp, color = Neon.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            Pill(app.repo.probe.label(c), if (app.repo.probe.isMeasured(c)) Neon.Cyan else Neon.TextDim)
+                            Pill(if (c.id in checking) "Checking…" else app.repo.probe.label(c), if (app.repo.probe.isMeasured(c)) Neon.Cyan else Neon.TextDim)
                         }
                     }
                 }

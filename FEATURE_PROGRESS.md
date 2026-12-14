@@ -150,6 +150,18 @@ Status key: `[x]` done and verified in CI · `[~]` done, needs device verificati
   - Verify: 4 windows, menu › Show one big + three; ◀ goes to the big window, ▲▼ move between the three.
 - [~] Quality finder: a measurement that gets no answer waits 30 min before retrying (was every minute while idle); never-measured streams are checked before stale ones. `StreamProbeBackoffTest`.
   - Verify: `./gradlew :shared:test`; with Diagnostics on, idle on Home: a dead stream is not re-checked every minute.
+- [~] Vote 2026-12-14 (items 1-6), both apps:
+  - Player score pill (team colours, score, clock): TV top left when no panel is open; phone full screen while controls are hidden. Settings › Score in the player corner.
+    - Verify: live NBA game, the pill shows and updates; opening ◀ or ▶ panels hides it.
+  - Multiview clean view keeps a compact score per game window; live-scores bar along the bottom for live games not on screen (menu hides it).
+    - Verify: let the chrome fade; scores stay; the bar scrolls other live games.
+  - Home "at a glance": next 3 games with countdown; ladder top 5 when a sport is chosen (ESPN standings). All sports chip has a grid icon. `CountdownTest`.
+    - Verify: pick NBA; ladder shows 5 rows with W or PCT; countdown changes each 30 s tick.
+  - Multiview remembers layout, scores bar and last set of 2+ games (picker offers "Bring back your last multiview"); notice when a window's game ends.
+    - Verify: close and reopen the app; layout persists; picker lists the restore entry while those games are live.
+  - Stream list: "Re-check streams" measures the top 8 again (scout paused; stops when a player starts); rows show "Checking…".
+    - Verify: open a live game's streams, press Re-check; labels change to measured values and the order updates.
+  - `collectAsState()` replaced by `collectAsStateWithLifecycle()` on all TV and phone screens.
 
 ## Verification baseline (every change)
 - [x] `./gradlew testDebugUnitTest` locally; `:core:testReleaseUnitTest` in CI before building

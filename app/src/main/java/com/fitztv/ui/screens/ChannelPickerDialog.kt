@@ -76,6 +76,8 @@ fun StreamsPane(app: FitzApp, game: Game, onDismiss: () -> Unit, takeFocus: Bool
         matched = app.repo.rankedStreams(game)
     }
     val m = matched.orEmpty()
+    val checking by app.repo.probe.checking.collectAsStateWithLifecycle()
+    var rechecking by remember { mutableStateOf(false) }
     val others = remember(m) {
         val ids = m.map { it.id }.toSet()
         // Nothing else names the game: likely channels first, going by what their guide says is on now.
@@ -104,6 +106,10 @@ fun StreamsPane(app: FitzApp, game: Game, onDismiss: () -> Unit, takeFocus: Bool
                     com.fitztv.ui.components.NeonButton("Multiview", icon = com.fitztv.ui.components.Glyph.Multiview, onClick = {
                         onDismiss(); scope.launch { com.fitztv.player.Launcher.addToMultiview(context, game) }
                     })
+                    // Measure the top streams again now (one provider connection, a few seconds each).
+                    if (m.isNotEmpty()) com.fitztv.ui.components.NeonButton(if (rechecking) "Checking quality…" else "Re-check streams", icon = com.fitztv.ui.components.Glyph.Refresh, onClick = {
+                        if (!rechecking) scope.launch { rechecking = true; matched = app.repo.recheckStreams(game, m); rechecking = false }
+                    })
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -125,7 +131,7 @@ fun StreamsPane(app: FitzApp, game: Game, onDismiss: () -> Unit, takeFocus: Bool
                                 val sub = remember(c.id) { com.fitztv.data.StreamNotes.line(app.repo, c, game) }
                                 if (sub.isNotEmpty()) Text(sub, fontSize = 12.sp, color = Neon.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Text(app.repo.probe.label(c), color = if (app.repo.probe.isMeasured(c)) Neon.Text else Neon.TextFaint, fontSize = 12.sp, fontWeight = FontWeight.Medium, style = com.fitztv.ui.components.Tabular)
+                            Text(if (c.id in checking) "Checking…" else app.repo.probe.label(c), color = if (app.repo.probe.isMeasured(c)) Neon.Text else Neon.TextFaint, fontSize = 12.sp, fontWeight = FontWeight.Medium, style = com.fitztv.ui.components.Tabular)
                         }
                     }
                 }

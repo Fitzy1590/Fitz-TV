@@ -495,6 +495,13 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
     }
 
     private val rankedCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Channel>>>()
+
+    /** Re-measure a game's top streams now ("Re-check streams"), then rank them again. */
+    suspend fun recheckStreams(game: Game, top: List<Channel>): List<Channel> {
+        probe.recheck(top.take(8), settings.value.userAgent)
+        rankedCache.remove(game.id)
+        return rankedStreams(game)
+    }
     private val bg = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
     @Volatile private var prewarmJob: kotlinx.coroutines.Job? = null
 
