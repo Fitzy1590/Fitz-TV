@@ -143,6 +143,14 @@ Status key: `[x]` done and verified in CI · `[~]` done, needs device verificati
 - [ ] Owner: CI publishes every branch as latest release (edit `build.yml`, agent-denied)
 - Not planned: custom demuxer ring buffer, 3-min WorkManager RAM reaper, scrub thumbnails (reasons in `SPEC.md` §4)
 
+## 2026-12-14 UI / multiview / quality finder thread (local branch, not built here)
+- [~] Multiview: silent windows cap adaptive (HLS) streams at 720p; the window with sound keeps full quality (`ExoEngine.setVolume`). Single-rendition TS streams are unaffected.
+  - Verify: 4 windows on HLS sources; the window with sound shows its top rendition, others ≤ 720p (stats pill); move the sound and the new window climbs back up.
+- [~] Multiview: with 4 windows the menu toggles 2×2 grid / one big + three (2:1, small windows 16:9); TV and phone. Picker hides games already on screen.
+  - Verify: 4 windows, menu › Show one big + three; ◀ goes to the big window, ▲▼ move between the three.
+- [~] Quality finder: a measurement that gets no answer waits 30 min before retrying (was every minute while idle); never-measured streams are checked before stale ones. `StreamProbeBackoffTest`.
+  - Verify: `./gradlew :shared:test`; with Diagnostics on, idle on Home: a dead stream is not re-checked every minute.
+
 ## Verification baseline (every change)
 - [x] `./gradlew testDebugUnitTest` locally; `:core:testReleaseUnitTest` in CI before building
 - [x] `./gradlew assembleRelease` (CI)

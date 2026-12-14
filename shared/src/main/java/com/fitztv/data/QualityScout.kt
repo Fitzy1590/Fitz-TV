@@ -30,7 +30,8 @@ class QualityScout(private val repo: Repository, private val settings: SettingsS
             val done = HashSet<String>()
             while (isActive) {
                 if (activePlayers.get() > 0) { delay(5_000); continue }
-                val next = candidates().firstOrNull { it.id !in done && repo.probe.needsProbe(it) }
+                // Never-measured streams first: they rank on a guess from the name until checked.
+                val next = candidates().filter { it.id !in done && repo.probe.needsProbe(it) }.sortedBy { repo.probe.isMeasured(it) }.firstOrNull()
                 if (next == null) { delay(60_000); done.clear(); continue }
                 done += next.id
                 repo.probe.probeOne(next, settings.value.userAgent)
