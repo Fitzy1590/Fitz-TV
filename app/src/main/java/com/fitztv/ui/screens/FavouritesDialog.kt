@@ -21,7 +21,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,13 +45,14 @@ import com.fitztv.ui.components.NeonSurface
 import com.fitztv.ui.components.Pill
 import com.fitztv.ui.theme.Neon
 import androidx.compose.material3.Text as M3Text
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Pick favourite teams from every team in every supported league. */
 @Composable
 fun FavouritesDialog(app: FitzApp, onDone: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
-    val directory by app.repo.teams.teams.collectAsState()
-    val games by app.repo.games.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val directory by app.repo.teams.teams.collectAsStateWithLifecycle()
+    val games by app.repo.games.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { app.repo.teams.load() }
 
     var league by remember { mutableStateOf<String?>(null) }

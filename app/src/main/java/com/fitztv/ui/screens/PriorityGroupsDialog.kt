@@ -18,7 +18,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,12 +41,13 @@ import com.fitztv.ui.components.NeonButton
 import com.fitztv.ui.components.NeonSurface
 import com.fitztv.ui.theme.Neon
 import androidx.compose.material3.Text as M3Text
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Star the provider categories whose streams should be tried first. */
 @Composable
 fun PriorityGroupsDialog(app: FitzApp, onDone: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
-    val channels by app.repo.channels.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val channels by app.repo.channels.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     val all = remember(channels, settings.priorityGroups) { PriorityGroups.options(channels, settings.priorityGroups) }
     val list = remember(all, query) {

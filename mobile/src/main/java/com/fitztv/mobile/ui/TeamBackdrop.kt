@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +29,7 @@ import coil.compose.AsyncImage
 import com.fitztv.FitzApp
 import com.fitztv.data.ThemeArt
 import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * Hourly rotating photo of one of your teams behind the whole UI. A single cached image
@@ -38,7 +38,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun TeamBackdrop() {
     val app = FitzApp.instance
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     if (!settings.teamTheme) return
     var hour by remember { mutableLongStateOf(System.currentTimeMillis() / 3_600_000) }
     LaunchedEffect(Unit) {

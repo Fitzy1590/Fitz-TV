@@ -39,7 +39,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +66,7 @@ import com.fitztv.sports.Sport
 import com.fitztv.ui.components.Fmt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 enum class Tab(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Outlined.Home),
@@ -83,10 +83,10 @@ fun isWide(): Boolean = LocalConfiguration.current.screenWidthDp >= 600
 @Composable
 fun MobileMain(app: FitzApp) {
     val repo = app.repo
-    val settings by app.settings.state.collectAsState()
-    val games by repo.games.collectAsState()
-    val channels by repo.channels.collectAsState()
-    val status by repo.status.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val games by repo.games.collectAsStateWithLifecycle()
+    val channels by repo.channels.collectAsStateWithLifecycle()
+    val status by repo.status.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -165,7 +165,7 @@ fun MobileMain(app: FitzApp) {
                 }
                 if (tab != Tab.SETTINGS && !searching) {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { SportChip("All sports", sport == null, null) { sport = null } }
+                        item { SportChip("All sports", sport == null, Glyph.Multiview) { sport = null } }
                         items(Sport.tabs.filter { s -> settings.sportVisible(s) || (liveBySport[s] ?: 0) > 0 }, key = { it.name }) { s ->
                             val live = liveBySport[s] ?: 0
                             SportChip(s.label + if (live > 0) " · $live live" else "", sport == s, Glyph.sport(s), sportLogo[s].takeUnless { com.fitztv.sports.SportLogos.useGeneric(s) }) { sport = s }

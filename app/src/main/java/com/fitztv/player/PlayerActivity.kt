@@ -38,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -77,6 +76,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 enum class Panel { NONE, GAMES, CHANNELS, CONTROLS }
 
@@ -447,8 +447,8 @@ private fun PlayerScreen(
     onStatsPage: (String) -> Unit,
     onClips: (List<com.fitztv.sports.Clip>) -> Unit,
 ) {
-    val st by controller.state.collectAsState()
-    val pip by pipFlow.collectAsState()
+    val st by controller.state.collectAsStateWithLifecycle()
+    val pip by pipFlow.collectAsStateWithLifecycle()
     // In the small picture-in-picture window: only the picture.
     if (pip) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -460,10 +460,10 @@ private fun PlayerScreen(
         }
         return
     }
-    val ov by overlayFlow.collectAsState()
+    val ov by overlayFlow.collectAsStateWithLifecycle()
     val app = FitzApp.instance
-    val settings by app.settings.state.collectAsState()
-    val games by app.repo.games.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val games by app.repo.games.collectAsStateWithLifecycle()
     val zone = settings.zone()
     val game = remember(games, st.channel?.id) {
         PlaybackQueue.gameId?.let { id -> games.firstOrNull { it.id == id } } ?: st.channel?.let { app.repo.gameFor(it) }
@@ -544,15 +544,18 @@ private fun PlayerScreen(
             ) { LiveStatsPanel(game, ov.statsPage, ov.statsScroll, ov.clipIndex, onPage = onStatsPage, onClips = onClips) }
         }
 
+        // ---- always-on score (top left), hidden while a side panel is open ----------------
+        if (settings.scorePill && ov.panel == Panel.NONE) com.fitztv.ui.components.ScorePill(game, Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 27.dp))
+
         // ---- who just scored, with their stats ---------------------------------------------
         com.fitztv.ui.components.ScoreAnimationHost(game, Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 150.dp))
 
         // ---- highlight over the game (game muted underneath) ------------------------------
-        val clip by clipFlow.collectAsState()
+        val clip by clipFlow.collectAsStateWithLifecycle()
         clip?.let { c -> ClipOverlay(c, onDone = onClipDone, modifier = Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 40.dp).width(880.dp)) }
 
         // ---- alert banner (OK = watch) -------------------------------------------------------------
-        val al by alertFlow.collectAsState()
+        val al by alertFlow.collectAsStateWithLifecycle()
         al?.let { a ->
             Row(
                 Modifier.align(Alignment.TopCenter).padding(top = 24.dp)
@@ -578,7 +581,7 @@ private fun PlayerScreen(
 
         // ---- transport controls (OK) -------------------------------------------------------
         if (ov.panel == Panel.CONTROLS) {
-            val tick by controlsTick.collectAsState()
+            val tick by controlsTick.collectAsStateWithLifecycle()
             LaunchedEffect(tick) { delay(8_000); onClosePanel() }
             TransportBar(st, game, onFromStart, onToggleStats, controller, Modifier.align(Alignment.BottomCenter), onMultiview, onRecord, onPip)
         }
@@ -696,7 +699,7 @@ private fun TransportBar(
             game.homeLogo?.let { coil.compose.AsyncImage(it, null, Modifier.size(40.dp)) }
             if (game.gameState == GameState.LIVE) com.fitztv.ui.components.LiveClock(game.statusText)
         }
-        val moments by controller.moments.collectAsState()
+        val moments by controller.moments.collectAsStateWithLifecycle()
         TimelineRow(st, moments)
         // Ten buttons: a row that scrolls with the remote rather than squeezing the labels.
         Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -744,7 +747,7 @@ private fun TransportButton(text: String, onClick: () -> Unit, modifier: Modifie
 @Composable
 private fun TimelineRow(st: PlayerState, moments: List<Long>) {
     val t = st.timeline
-    val settings by FitzApp.instance.settings.state.collectAsState()
+    val settings by FitzApp.instance.settings.state.collectAsStateWithLifecycle()
     fun mmss(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
     val label = when (st.mode) {
         PlayMode.VOD -> "${mmss(t.positionMs)} / ${mmss(t.durationMs)}"

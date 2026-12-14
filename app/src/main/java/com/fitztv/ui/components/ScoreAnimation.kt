@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +49,7 @@ import com.fitztv.sports.ScoreWatcher
 import com.fitztv.ui.theme.Neon
 import com.fitztv.ui.theme.SairaCondensed
 import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val Fire = Color(0xFFFF7A2A)
 private val FireGold = Color(0xFFFFD24A)
@@ -61,7 +61,7 @@ private val FireGold = Color(0xFFFFD24A)
 @Composable
 fun ScoreAnimationHost(game: Game?, modifier: Modifier = Modifier, compact: Boolean = false) {
     if (game == null) return
-    val settings by FitzApp.instance.settings.state.collectAsState()
+    val settings by FitzApp.instance.settings.state.collectAsStateWithLifecycle()
     if (!settings.scoreAnimations) return
     var shown by remember(game.id) { mutableStateOf<ScoreEvent?>(null) }
     var visible by remember(game.id) { mutableStateOf(false) }

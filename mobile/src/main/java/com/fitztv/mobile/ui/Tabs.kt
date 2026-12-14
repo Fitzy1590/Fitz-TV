@@ -27,7 +27,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +51,7 @@ import com.fitztv.sports.Sport
 import com.fitztv.ui.components.Fmt
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private fun LazyGridScope.header(key: String, content: @Composable () -> Unit) =
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
@@ -66,7 +66,7 @@ fun HomeTab(
 ) {
     val zone = settings.zone()
     val context = LocalContext.current
-    val epg by FitzApp.instance.repo.epg.collectAsState()
+    val epg by FitzApp.instance.repo.epg.collectAsStateWithLifecycle()
     val repo = FitzApp.instance.repo
     val bucket = now / 300_000   // re-bucket rows every 5 min, not every clock tick
     val live = remember(games, sport, settings) { repo.liveNow(sport) }
@@ -75,7 +75,7 @@ fun HomeTab(
     val filtered = remember(games, sport, settings) {
         games.filter { (sport == null || it.sport == sport) && settings.showInGuide(it) }
     }
-    val directory by repo.teams.teams.collectAsState()
+    val directory by repo.teams.teams.collectAsStateWithLifecycle()
     // Only teams that play the selected sport.
     val favs = remember(games, settings.favoriteTeams, now / 60_000, sport, directory) { favouriteEntries(games, settings, now, repo.logos, sport, directory) }
     val rows = remember(filtered, bucket, zone, settings) {
@@ -119,6 +119,12 @@ fun HomeTab(
             (favLive + bigLive + favNext + live).distinctBy { it.id }.take(6)
         }
         if (heroItems.isNotEmpty()) header("hero") { FeaturedTrio(heroItems.take(3), settings, onWatch = onGame, onStreams = onPick) }
+        // ---- At a glance: countdowns to the next games, and the ladder when one sport is chosen ----
+        header("glance") {
+            val next = remember(filtered, bucket) { filtered.filter { it.gameState == GameState.PRE && it.startUtcMillis > now }.sortedBy { it.startUtcMillis }.take(3) }
+            val league = remember(filtered, sport) { sport?.let { filtered.groupingBy { it.league }.eachCount().maxByOrNull { it.value }?.key } }
+            GlancePanels(next, league, now, onPick)
+        }
         // ---- Live & upcoming ----
         val liveAndSoon = (live + rows.filter { it.first == "Starting soon" || it.first == "Later today" }.flatMap { it.second }).distinctBy { it.id }
         if (live.isNotEmpty()) {
@@ -269,7 +275,7 @@ private fun GamesGuideTab(games: List<Game>, sport: Sport?, settings: AppSetting
 @Composable
 fun ChannelsTab(channels: List<Channel>, sport: Sport?) {
     val context = LocalContext.current
-    val epg by FitzApp.instance.repo.epg.collectAsState()
+    val epg by FitzApp.instance.repo.epg.collectAsStateWithLifecycle()
     val list = remember(channels, sport) {
         channels.filter { sport == null || it.sport == sport }
             .sortedWith(compareBy<Channel> { it.group }.thenBy { it.variantKey }.thenByDescending { it.quality })

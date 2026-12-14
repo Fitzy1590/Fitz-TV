@@ -22,7 +22,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +57,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import androidx.compose.material3.Text as M3Text
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val zones = listOf(
     "", "Australia/Sydney", "Australia/Melbourne", "Australia/Brisbane", "Australia/Adelaide", "Australia/Perth",
@@ -76,7 +76,7 @@ private fun <T> List<T>.after(v: T): T = this[(indexOf(v) + 1).mod(size)]
 
 @Composable
 fun SettingsScreen(app: FitzApp) {
-    val s by app.settings.state.collectAsState()
+    val s by app.settings.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf<SourceType?>(null) }
@@ -86,7 +86,7 @@ fun SettingsScreen(app: FitzApp) {
     var editYt by remember { mutableStateOf(false) }
     var editPriority by remember { mutableStateOf(false) }
     var editToken by remember { mutableStateOf(false) }
-    val upd by app.updates.state.collectAsState()
+    val upd by app.updates.state.collectAsStateWithLifecycle()
     fun update(block: (AppSettings) -> AppSettings) = app.settings.update(block)
     var choice by remember { mutableStateOf<Choice?>(null) }
     fun engineLabel(e: Engine) = when (e) { Engine.AUTO -> "Auto (ExoPlayer, VLC if a stream won't play)"; Engine.EXOPLAYER -> "ExoPlayer only"; Engine.VLC -> "VLC only" }
@@ -231,6 +231,7 @@ fun SettingsScreen(app: FitzApp) {
                 "Score cards (who scored, with stats)",
                 if (s.scoreAnimations) "On — a short card with the scorer's stats; a flame when they're on fire. NBA, NFL and soccer" else "Off",
             ) { update { it.copy(scoreAnimations = !it.scoreAnimations) } }
+            SettingRow("Score in the player corner", if (s.scorePill) "On — team colours, score and clock while a game is live" else "Off") { update { it.copy(scorePill = !it.scorePill) } }
             if (s.scoreAnimations) SettingRow(
                 "Score card delay", "${s.scoreDelaySeconds} seconds — hold cards back to match how far behind real time your stream is", action = "Change",
             ) { update { it.copy(scoreDelaySeconds = listOf(0, 10, 20, 30, 45, 60, 90, 120).let { l -> l.firstOrNull { v -> v > it.scoreDelaySeconds } ?: l.first() }) } }
@@ -274,7 +275,7 @@ fun SettingsScreen(app: FitzApp) {
             }
         }
         item {
-            val report by app.repo.guideReport.collectAsState()
+            val report by app.repo.guideReport.collectAsStateWithLifecycle()
             SettingRow("Games & scores (sports guide)", report ?: "Not refreshed since the app opened", action = "Refresh games") { scope.launch { app.repo.refreshSchedule(force = true) } }
         }
         item { SettingRow("Channels & TV guide", "Provider channel list and programme guide", action = "Refresh channels") { scope.launch { app.repo.refreshChannels(quiet = false) } } }
@@ -295,7 +296,7 @@ fun SettingsScreen(app: FitzApp) {
         item { SettingRow("Auto-switch to my team", if (s.autoSwitchToTeam) "On — jump straight into your team's game at kick-off" else "Off — just show the pop-up") { update { it.copy(autoSwitchToTeam = !it.autoSwitchToTeam) } } }
         item { SettingRow("Score & close-game alerts", if (s.scoreAlerts) "On — banner when your team scores or a game goes down to the wire" else "Off") { update { it.copy(scoreAlerts = !it.scoreAlerts) } } }
         item {
-            val recs by com.fitztv.record.Recorder.recordings.collectAsState()
+            val recs by com.fitztv.record.Recorder.recordings.collectAsStateWithLifecycle()
             val used = recs.sumOf { it.sizeBytes } / 1e9
             val free = (com.fitztv.record.Recorder.dir(LocalContext.current).usableSpace / 1e9)
             SettingRow("Recordings", "${recs.size} recordings • %.1f GB used • %.0f GB free on this device (about 3–4 GB per hour of HD)".format(used, free)) {}

@@ -33,6 +33,17 @@ object Fmt {
         return "$day • ${time(g.startUtcMillis, zone, use24h)}"
     }
 
+    /** "in 1 h 45 m", "in 12 m", "now" for a start time; "" once it is over 24 h away. */
+    fun countdown(startMillis: Long, now: Long): String {
+        val m = (startMillis - now) / 60_000
+        return when {
+            m <= 0 -> "now"
+            m < 60 -> "in $m m"
+            m < 24 * 60 -> "in ${m / 60} h ${m % 60} m"
+            else -> ""
+        }
+    }
+
     fun quality(q: Int) = when (q) { 4 -> "4K"; 3 -> "FHD"; 2 -> "HD"; else -> "SD" }
 
     fun resolution(h: Int) = when {

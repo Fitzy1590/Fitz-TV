@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 enum class Section(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     HOME("Home"), SEARCH("", com.fitztv.ui.components.Glyph.Search), GUIDE("TV guide"), REPLAYS("Replays"), CHANNELS("Channels"), SETTINGS("Settings")
@@ -57,10 +57,10 @@ enum class Section(val label: String, val icon: androidx.compose.ui.graphics.vec
 @Composable
 fun MainScreen(app: FitzApp) {
     val repo = app.repo
-    val settings by app.settings.state.collectAsState()
-    val games by repo.games.collectAsState()
-    val channels by repo.channels.collectAsState()
-    val status by repo.status.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val games by repo.games.collectAsStateWithLifecycle()
+    val channels by repo.channels.collectAsStateWithLifecycle()
+    val status by repo.status.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -144,7 +144,7 @@ fun MainScreen(app: FitzApp) {
                     contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    item { NeonButton("All sports", onClick = { sport = null }, selected = sport == null) }
+                    item { NeonButton("All sports", onClick = { sport = null }, selected = sport == null, icon = com.fitztv.ui.components.Glyph.Multiview) }
                     items(visible, key = { it.name }) { s ->
                         val liveCount = liveBySport[s] ?: 0
                         NeonButton(

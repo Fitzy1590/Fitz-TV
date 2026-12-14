@@ -18,7 +18,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,12 +49,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import androidx.compose.material3.Text as M3Text
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** One search box for teams, games, channels and replays (the remote's mic works in the keyboard). */
 @Composable
 fun SearchScreen(app: FitzApp, onGame: (Game) -> Unit, onPick: (Game) -> Unit, onReplay: (Game) -> Unit, onTeam: (String) -> Unit) {
     val context = LocalContext.current
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf(SearchResults()) }
     val focus = remember { FocusRequester() }

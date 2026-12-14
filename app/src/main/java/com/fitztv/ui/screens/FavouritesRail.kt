@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -39,10 +38,11 @@ import com.fitztv.ui.components.Fmt
 import com.fitztv.ui.components.LiveDot
 import com.fitztv.ui.components.NeonSurface
 import com.fitztv.ui.theme.Neon
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun FavouritesRail(games: List<Game>, settings: AppSettings, now: Long, onGame: (Game) -> Unit, onEdit: () -> Unit, onTeam: (String) -> Unit = {}, sport: com.fitztv.sports.Sport? = null) {
-    val directory by com.fitztv.FitzApp.instance.repo.teams.teams.collectAsState()
+    val directory by com.fitztv.FitzApp.instance.repo.teams.teams.collectAsStateWithLifecycle()
     // Only teams that play the selected sport.
     val entries = remember(games, settings.favoriteTeams, now / 60_000, sport, directory) {
         favouriteEntries(games, settings, now, com.fitztv.FitzApp.instance.repo.logos, sport, directory)

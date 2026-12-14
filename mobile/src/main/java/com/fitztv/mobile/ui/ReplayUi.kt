@@ -27,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,16 +49,17 @@ import com.fitztv.player.PlaybackQueue
 import com.fitztv.sports.Sport
 import com.fitztv.ui.components.Fmt
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun ReplaysTab(app: FitzApp, sport: Sport?, onReplay: (Game) -> Unit) {
     val context = LocalContext.current
-    val settings by app.settings.state.collectAsState()
-    val games by app.repo.games.collectAsState()
-    val vod by app.repo.vod.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val games by app.repo.games.collectAsStateWithLifecycle()
+    val vod by app.repo.vod.collectAsStateWithLifecycle()
     val recent = remember(games, sport, settings.favoriteTeams) { app.repo.replayGames(sport) }
     val library = remember(vod, sport) { com.fitztv.data.VodLibrary.of(vod, sport, 300) }
-    val recordings by com.fitztv.record.Recorder.recordings.collectAsState()
+    val recordings by com.fitztv.record.Recorder.recordings.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf<String?>(null) }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(320.dp), modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 24.dp),
@@ -127,7 +127,7 @@ fun ReplaysTab(app: FitzApp, sport: Sport?, onReplay: (Game) -> Unit) {
 @Composable
 fun RecordingConfirm(id: String?, onDone: () -> Unit) {
     val context = LocalContext.current
-    val r = com.fitztv.record.Recorder.recordings.collectAsState().value.firstOrNull { it.id == id } ?: return
+    val r = com.fitztv.record.Recorder.recordings.collectAsStateWithLifecycle().value.firstOrNull { it.id == id } ?: return
     val active = r.status == "recording" || r.status == "scheduled"
     AlertDialog(
         onDismissRequest = onDone, containerColor = Neon.Bg2,
@@ -145,7 +145,7 @@ private data class WatchRow(val section: String, val label: String, val detail: 
 /** Watch a finished game: full replay (catch-up / VOD), YouTube highlights, or ESPN clips. */
 @Composable
 fun ReplayDialog(app: FitzApp, game: Game, onDismiss: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = Neon.Bg2, modifier = Modifier.widthIn(max = 600.dp),
         title = {
@@ -168,7 +168,7 @@ fun ReplayDialog(app: FitzApp, game: Game, onDismiss: () -> Unit) {
 fun ReplayContent(app: FitzApp, game: Game, onDismiss: () -> Unit, listMax: androidx.compose.ui.unit.Dp = 440.dp) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     var options by remember { mutableStateOf<List<Repository.ReplayOption>?>(null) }
     var clips by remember { mutableStateOf<List<com.fitztv.sports.Clip>>(emptyList()) }
     LaunchedEffect(game.id) { options = kotlinx.coroutines.withTimeoutOrNull(20_000) { app.repo.replayOptions(game) } ?: emptyList() }
@@ -228,8 +228,8 @@ fun ReplayContent(app: FitzApp, game: Game, onDismiss: () -> Unit, listMax: andr
 /** Favourite team: next 7 days and recent results (live games open straight in the player). */
 @Composable
 fun TeamDialog(app: FitzApp, team: String, onPlay: (Game) -> Unit, onPick: (Game) -> Unit, onReplay: (Game) -> Unit, onDismiss: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
-    val games by app.repo.games.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val games by app.repo.games.collectAsStateWithLifecycle()
     val sched = remember(games, team) { app.repo.teamSchedule(team) }
     val zone = settings.zone()
     AlertDialog(

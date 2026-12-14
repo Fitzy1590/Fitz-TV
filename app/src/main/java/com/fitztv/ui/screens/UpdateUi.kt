@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,11 +28,12 @@ import com.fitztv.ui.components.NeonButton
 import com.fitztv.ui.theme.Neon
 import com.fitztv.update.UpdateState
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Shown when a newer build is on GitHub (startup check or Settings › Check for updates). */
 @Composable
 fun UpdatePrompt(app: FitzApp) {
-    val state by app.updates.state.collectAsState()
+    val state by app.updates.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val release = when (val s = state) {
         is UpdateState.Available -> s.release

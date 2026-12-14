@@ -167,6 +167,8 @@ class StreamProbe(platform: Platform) {
     private fun Float.roundToIntSafe() = kotlin.math.round(this).toInt()
 
     fun needsProbe(c: Channel): Boolean {
+        // A stream that gave no answer is left alone for 30 minutes (not re-measured every minute).
+        if (misses[c.id]?.let { System.currentTimeMillis() - it < 30 * 60_000 } == true) return false
         val k = known[c.id] ?: return true
         return k.checkedAt < System.currentTimeMillis() - TimeUnit.DAYS.toMillis(3)
     }
@@ -204,9 +206,40 @@ class StreamProbe(platform: Platform) {
     @Volatile private var inFlight: okhttp3.Call? = null
 
     /** Free the provider connection immediately (a stream is about to play). */
-    fun cancelInFlight() { inFlight?.cancel(); inFlight = null }
+    fun cancelInFlight() { inFlight?.let { cancels.incrementAndGet() }; inFlight?.cancel(); inFlight = null }
+
+    /** channel id -> time a measurement got no answer (not counting ones we cancelled). */
+    private val misses = ConcurrentHashMap<String, Long>()
+    private val cancels = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Channel ids being measured right now (stream lists show "Checking…"). */
+    val checking = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
 
     fun probeOne(c: Channel, ua: String) {
+        val before = known[c.id]?.checkedAt
+        val gen = cancels.get()
+        checking.value = checking.value + c.id
+        try { probeOneInner(c, ua) } finally { checking.value = checking.value - c.id }
+        if (known[c.id]?.checkedAt == before && cancels.get() == gen) misses[c.id] = System.currentTimeMillis() else misses.remove(c.id)
+    }
+
+    /**
+     * "Re-check streams": measure [channels] again now, one at a time, on one provider connection.
+     * The background scout pauses meanwhile; stops as soon as a player starts.
+     */
+    suspend fun recheck(channels: List<Channel>, ua: String) = withContext(Dispatchers.IO) {
+        QualityScout.activePlayers.incrementAndGet()
+        try {
+            for (c in channels) {
+                if (QualityScout.activePlayers.get() > 1) break
+                misses.remove(c.id)
+                probeOne(c, ua)
+                cancelInFlight()
+            }
+        } finally { QualityScout.activePlayers.decrementAndGet(); save() }
+    }
+
+    private fun probeOneInner(c: Channel, ua: String) {
         runCatching {
             val req = Request.Builder().url(c.streamUrl).header("User-Agent", ua).build()
             val call = sniffClient.newCall(req).also { inFlight = it }

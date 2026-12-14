@@ -31,7 +31,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +61,7 @@ import com.fitztv.ui.components.Fmt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private const val WINDOW_MIN = 150
 private const val DP_PER_MIN = 3
@@ -72,8 +72,8 @@ private const val DP_PER_MIN = 3
 fun GridGuideMobile(sport: Sport?, settings: AppSettings) {
     val app = FitzApp.instance
     val context = LocalContext.current
-    val epg by app.repo.epg.collectAsState()
-    val channels by app.repo.channels.collectAsState()
+    val epg by app.repo.epg.collectAsStateWithLifecycle()
+    val channels by app.repo.channels.collectAsStateWithLifecycle()
     val now = System.currentTimeMillis()
     val slot = 30 * 60_000L
     var start by rememberSaveable { mutableLongStateOf(now - now % slot) }
@@ -165,7 +165,7 @@ private fun chip(text: String, selected: Boolean, onClick: () -> Unit) = FilterC
 @Composable
 fun SearchTab(app: FitzApp, onGame: (Game) -> Unit, onPick: (Game) -> Unit, onReplay: (Game) -> Unit, onTeam: (String) -> Unit) {
     val context = LocalContext.current
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf(SearchResults()) }
     LaunchedEffect(query) { delay(250); results = withContext(Dispatchers.Default) { app.repo.search(query, settings) } }

@@ -21,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +45,7 @@ import com.fitztv.data.Game
 import com.fitztv.data.GameState
 import com.fitztv.ui.components.Fmt
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private enum class HubTab(val label: String) { STREAMS("Streams"), STATS("Box score"), REPLAYS("Replays") }
 
@@ -55,7 +55,7 @@ private enum class HubTab(val label: String) { STREAMS("Streams"), STATS("Box sc
  */
 @Composable
 fun GameHub(app: FitzApp, game: Game, startReplays: Boolean, onGame: (Game) -> Unit, onDismiss: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val tabs = remember(game.id, game.gameState) {

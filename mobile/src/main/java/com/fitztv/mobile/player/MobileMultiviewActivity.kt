@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,7 +55,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.fitztv.FitzApp
 import com.fitztv.data.Game
 import com.fitztv.data.GameState
@@ -79,6 +81,9 @@ class MobileMultiviewActivity : ComponentActivity() {
     private val controllers = HashMap<String, PlaybackController>()
     private val version = MutableStateFlow(0)
     private val audio = MutableStateFlow(0)
+    /** e.g. a game in a window has ended. */
+    private val noticeFlow = MutableStateFlow<String?>(null)
+    private val endedSeen = HashSet<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -90,6 +95,19 @@ class MobileMultiviewActivity : ComponentActivity() {
         }
         setContent { FitzMobileTheme { Screen() } }
         lifecycleScope.launch { Multiview.slots.collect { sync() } }
+        // A game in a window has ended: say so, so it can be swapped (long-press › Change game).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.repo.games.collect { gs ->
+                    val over = Multiview.slots.value.filter { s -> s.id !in endedSeen && s.game != null && gs.firstOrNull { it.id == s.game?.id }?.gameState == GameState.FINAL }
+                    if (over.isEmpty()) return@collect
+                    endedSeen += over.map { it.id }
+                    val msg = "${over.first().title} has ended – long-press it, then Change game"
+                    noticeFlow.value = msg
+                    launch { kotlinx.coroutines.delay(12_000); if (noticeFlow.value == msg) noticeFlow.value = null }
+                }
+            }
+        }
     }
 
     private fun sync() {
@@ -123,9 +141,11 @@ class MobileMultiviewActivity : ComponentActivity() {
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun Screen() {
-        val slots by Multiview.slots.collectAsState()
-        val v by version.collectAsState()
-        val au by audio.collectAsState()
+        val slots by Multiview.slots.collectAsStateWithLifecycle()
+        val v by version.collectAsStateWithLifecycle()
+        val au by audio.collectAsStateWithLifecycle()
+        val notice by noticeFlow.collectAsStateWithLifecycle()
+        val bigLayout by Multiview.bigLayout.collectAsStateWithLifecycle()
         var menuFor by remember { mutableStateOf<Int?>(null) }
         var pickFor by remember { mutableStateOf<Int?>(null) }   // index to replace, or -1 to add
         var hint by remember { mutableIntStateOf(1) }
@@ -137,7 +157,7 @@ class MobileMultiviewActivity : ComponentActivity() {
             val tile: @Composable (Int, Modifier) -> Unit = { i, m ->
                 val s = slots[i]
                 val c = remember(s.id, v) { controllers[s.id] }
-                val st = c?.state?.collectAsState()?.value
+                val st = c?.state?.collectAsStateWithLifecycle()?.value
                 Box(m.background(Color.Black).combinedClickable(onClick = { audio.value = i; applyAudio(); hint++ }, onLongClick = { menuFor = i })) {
                     st?.engine?.let { e -> key(e) { AndroidView(factory = { e.view.also { x -> (x.parent as? ViewGroup)?.removeView(x) } }, modifier = Modifier.fillMaxSize()) } }
                     if (au == i && slots.size > 1) Box(Modifier.fillMaxSize().border(2.dp, Neon.Purple))
@@ -167,15 +187,29 @@ class MobileMultiviewActivity : ComponentActivity() {
                     tile(0, Modifier.weight(1f).fillMaxWidth())
                     Row(Modifier.weight(1f)) { tile(1, Modifier.weight(1f).fillMaxHeight()); tile(2, Modifier.weight(1f).fillMaxHeight()) }
                 }
-                else -> Column(Modifier.fillMaxSize()) {
+                else -> if (bigLayout && landscape) Row(Modifier.fillMaxSize()) {
+                    tile(0, Modifier.weight(2f).fillMaxHeight())   // 2:1 keeps the three small windows 16:9
+                    Column(Modifier.weight(1f).fillMaxHeight()) { (1..3).forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
+                } else if (bigLayout) Column(Modifier.fillMaxSize()) {
+                    tile(0, Modifier.weight(2f).fillMaxWidth())
+                    Row(Modifier.weight(1f)) { (1..3).forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) } }
+                } else Column(Modifier.fillMaxSize()) {
                     Row(Modifier.weight(1f)) { tile(0, Modifier.weight(1f).fillMaxHeight()); tile(1, Modifier.weight(1f).fillMaxHeight()) }
                     Row(Modifier.weight(1f)) { tile(2, Modifier.weight(1f).fillMaxHeight()); tile(3, Modifier.weight(1f).fillMaxHeight()) }
                 }
             }
+            val games by app.repo.games.collectAsStateWithLifecycle()
+            val tickerOn by Multiview.ticker.collectAsStateWithLifecycle()
+            val tickerText = remember(games, slots) { Multiview.tickerText(games) }
+            if (tickerOn && tickerText.isNotBlank()) Text(
+                tickerText, color = Color.White, fontSize = 12.sp, maxLines = 1,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Neon.Bg.copy(alpha = 0.85f))
+                    .padding(horizontal = 12.dp, vertical = 4.dp).basicMarquee(iterations = Int.MAX_VALUE),
+            )
             if (hint > 0) Text(
                 "Tap a window for its sound · long-press for more",
                 color = Color.White, fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).background(Neon.Bg.copy(alpha = 0.8f), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 36.dp).background(Neon.Bg.copy(alpha = 0.8f), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
 
@@ -195,6 +229,8 @@ class MobileMultiviewActivity : ComponentActivity() {
                         }
                         add("Change game" to { pickFor = i })
                         add("Sound on this window" to { audio.value = i; applyAudio() })
+                        add((if (Multiview.ticker.value) "Hide live scores bar" else "Show live scores bar") to { Multiview.ticker.value = !Multiview.ticker.value })
+                        if (slots.size == Multiview.MAX) add((if (bigLayout) "Show as 2×2 grid" else "Show one big + three") to { Multiview.bigLayout.value = !bigLayout })
                         add("Watch this one full screen" to {
                             s?.let { PlaybackQueue.launch(this@MobileMultiviewActivity, it.channels, 0, it.game?.id); Multiview.clear(); finish() }
                         })
@@ -215,21 +251,38 @@ class MobileMultiviewActivity : ComponentActivity() {
                 val slot = Multiview.slotFor(g, app.repo.rankedStreams(g)) ?: return@launch
                 if (target >= 0) Multiview.replace(target, slot) else Multiview.add(slot)
             }
+        }, onRestore = if (target >= 0) null else { last ->
+            pickFor = null
+            lifecycleScope.launch { last.forEach { g -> Multiview.slotFor(g, app.repo.rankedStreams(g))?.let { Multiview.add(it) } } }
         }, onDismiss = { pickFor = null }) }
+        notice?.let { n ->
+            Text(n, color = Color.White, fontSize = 13.sp,
+                modifier = Modifier.padding(12.dp).background(Neon.Live.copy(alpha = 0.85f), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 6.dp))
+        }
     }
 
     @Composable
-    private fun GamePicker(onPick: (Game) -> Unit, onDismiss: () -> Unit) {
-        val games by app.repo.games.collectAsState()
-        val settings by app.settings.state.collectAsState()
+    private fun GamePicker(onPick: (Game) -> Unit, onRestore: ((List<Game>) -> Unit)?, onDismiss: () -> Unit) {
+        val games by app.repo.games.collectAsStateWithLifecycle()
+        val settings by app.settings.state.collectAsStateWithLifecycle()
         val now = System.currentTimeMillis()
         val list = remember(games) {
-            games.filter { it.gameState == GameState.LIVE || (it.gameState == GameState.PRE && it.startUtcMillis - now < 6 * 3_600_000L) }
+            // Games already on screen are left out.
+            val shown = Multiview.slots.value.mapNotNull { it.game?.id }.toSet()
+            games.filter { it.id !in shown && (it.gameState == GameState.LIVE || (it.gameState == GameState.PRE && it.startUtcMillis - now < 6 * 3_600_000L)) }
                 .sortedWith(compareByDescending<Game> { settings.isFavourite(it) }.thenBy { it.gameState != GameState.LIVE }.thenBy { it.startUtcMillis })
+        }
+        // The last multiview's games that are live and not on screen yet.
+        val last = remember(games) {
+            val shown = Multiview.slots.value.mapNotNull { it.game?.id }.toSet()
+            settings.multiviewGames.mapNotNull { id -> games.firstOrNull { it.id == id } }.filter { it.gameState == GameState.LIVE && it.id !in shown }
         }
         AlertDialog(
             onDismissRequest = onDismiss, containerColor = Neon.Bg2, title = { Text("Choose a game") },
-            text = {
+            text = { Column {
+                if (onRestore != null && last.isNotEmpty()) NeonCard(onClick = { onRestore(last) }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    Text("Bring back your last multiview: " + last.joinToString(", ") { it.matchup }, color = Neon.Text, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(12.dp))
+                }
                 if (list.isEmpty()) Text("No live or upcoming games", color = Neon.TextDim)
                 else LazyColumn(Modifier.heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(list, key = { it.id }) { g ->
@@ -244,7 +297,7 @@ class MobileMultiviewActivity : ComponentActivity() {
                         }
                     }
                 }
-            },
+            } },
             confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
         )
     }

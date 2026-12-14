@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,11 +48,12 @@ import com.fitztv.player.PlaybackQueue
 import com.fitztv.sports.Sport
 import com.fitztv.ui.components.Fmt
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Ranked streams for a game (best first), plus every other channel for the sport. */
 @Composable
 fun StreamPickerDialog(app: FitzApp, game: Game, onDismiss: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = Neon.Bg2, modifier = Modifier.widthIn(max = 600.dp),
         title = {
@@ -71,10 +71,12 @@ fun StreamPickerDialog(app: FitzApp, game: Game, onDismiss: () -> Unit) {
 @Composable
 fun StreamsContent(app: FitzApp, game: Game, onDismiss: () -> Unit, listMax: androidx.compose.ui.unit.Dp = 460.dp) {
     val context = LocalContext.current
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     var ranked by remember { mutableStateOf<List<Channel>?>(null) }
     LaunchedEffect(game.id) { ranked = app.repo.rankedStreams(game) }
     val m = ranked.orEmpty()
+    val checking by app.repo.probe.checking.collectAsStateWithLifecycle()
+    var rechecking by remember { mutableStateOf(false) }
     val others = remember(m) {
         val ids = m.map { it.id }.toSet()
         app.repo.fallbackChannels(game).filter { it.id !in ids }
@@ -99,6 +101,10 @@ fun StreamsContent(app: FitzApp, game: Game, onDismiss: () -> Unit, listMax: and
                     androidx.compose.material3.FilterChip(selected = false, onClick = {
                         onDismiss(); scope.launch { com.fitztv.player.Launcher.addToMultiview(context, game) }
                     }, label = { Text("Multiview", fontSize = 12.sp) }, leadingIcon = { Icon(Glyph.Multiview, null, modifier = Modifier.size(16.dp)) })
+                    // Measure the top streams again now (one provider connection, a few seconds each).
+                    if (m.isNotEmpty()) androidx.compose.material3.FilterChip(selected = rechecking, onClick = {
+                        if (!rechecking) scope.launch { rechecking = true; ranked = app.repo.recheckStreams(game, m); rechecking = false }
+                    }, label = { Text(if (rechecking) "Checking…" else "Re-check", fontSize = 12.sp) }, leadingIcon = { Icon(Glyph.Refresh, null, modifier = Modifier.size(16.dp)) })
                 }
             }
             if (ranked == null) Text("Ranking streams…", color = Neon.TextDim)
@@ -110,7 +116,7 @@ fun StreamsContent(app: FitzApp, game: Game, onDismiss: () -> Unit, listMax: and
                             if (i < m.size) Pill("#${i + 1}", Neon.Magenta) else Pill(c.sport.label, Neon.TextFaint)
                             Spacer(Modifier.width(8.dp))
                             Text(c.label, fontSize = 14.sp, color = Neon.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            Pill(app.repo.probe.label(c), if (app.repo.probe.isMeasured(c)) Neon.Cyan else Neon.TextDim)
+                            Pill(if (c.id in checking) "Checking…" else app.repo.probe.label(c), if (app.repo.probe.isMeasured(c)) Neon.Cyan else Neon.TextDim)
                         }
                     }
                 }
@@ -121,9 +127,9 @@ fun StreamsContent(app: FitzApp, game: Game, onDismiss: () -> Unit, listMax: and
 /** Pick favourite teams from every team in every supported league, with search. */
 @Composable
 fun FavouritesDialog(app: FitzApp, onDone: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
-    val directory by app.repo.teams.teams.collectAsState()
-    val games by app.repo.games.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val directory by app.repo.teams.teams.collectAsStateWithLifecycle()
+    val games by app.repo.games.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { app.repo.teams.load() }
     var league by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }

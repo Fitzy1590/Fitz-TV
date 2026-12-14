@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -37,6 +36,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun HomeScreen(
@@ -53,7 +53,7 @@ fun HomeScreen(
 ) {
     val zone = settings.zone()
     val context = LocalContext.current
-    val epg by FitzApp.instance.repo.epg.collectAsState()
+    val epg by FitzApp.instance.repo.epg.collectAsStateWithLifecycle()
 
     val repo = FitzApp.instance.repo
     // Live now: every live game from every top league, even ones outside the guide.
@@ -101,7 +101,7 @@ fun HomeScreen(
     }
     val liveAndSoon = remember(live, rows) { (live + rows.filter { it.first == "Starting soon" || it.first == "Later today" }.flatMap { it.second }).distinctBy { it.id } }
     val laterRows = remember(rows) { rows.filter { it.first in setOf("Tomorrow", "Upcoming", "Recent results") } }
-    val directory by repo.teams.teams.collectAsState()
+    val directory by repo.teams.teams.collectAsStateWithLifecycle()
     val favs = remember(games, settings.favoriteTeams, bucket, sport, directory) {
         com.fitztv.data.favouriteEntries(games, settings, now, repo.logos, sport, directory)
     }
@@ -133,6 +133,12 @@ fun HomeScreen(
             // bring the whole list back to the top instead.
             FeaturedTrio(heroItems.take(3), settings, onWatch = onGame, onStreams = onPick,
                 modifier = Modifier.onFocusChanged { if (it.hasFocus) scope.launch { listState.animateScrollToItem(0) } })
+        }
+        // ---- At a glance: countdowns to the next games, and the ladder when one sport is chosen ----
+        item(key = "glance") {
+            val next = remember(filtered, bucket) { filtered.filter { it.gameState == GameState.PRE && it.startUtcMillis > now }.sortedBy { it.startUtcMillis }.take(3) }
+            val league = remember(filtered, sport) { sport?.let { filtered.groupingBy { it.league }.eachCount().maxByOrNull { it.value }?.key } }
+            GlanceRow(next, league, now, onPick)
         }
         // ---- Live & upcoming ----
         if (live.isNotEmpty()) {

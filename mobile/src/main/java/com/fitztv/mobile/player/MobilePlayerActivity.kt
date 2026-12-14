@@ -76,7 +76,6 @@ import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
@@ -126,6 +125,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Fold posture for the Galaxy Z Fold: half-open with a horizontal hinge = tabletop (Flex mode). */
 data class Posture(val tabletop: Boolean = false, val hingeTopPx: Int = 0)
@@ -300,12 +300,12 @@ private fun PlayerUi(
     alertFlow: MutableStateFlow<com.fitztv.alerts.AppAlert?>,
     setImmersive: (Boolean) -> Unit,
 ) {
-    val st by controller.state.collectAsState()
-    val fold by posture.collectAsState()
-    val pip by inPip.collectAsState()
-    val qv by queueVersion.collectAsState()
+    val st by controller.state.collectAsStateWithLifecycle()
+    val fold by posture.collectAsStateWithLifecycle()
+    val pip by inPip.collectAsStateWithLifecycle()
+    val qv by queueVersion.collectAsStateWithLifecycle()
     val app = FitzApp.instance
-    val games by app.repo.games.collectAsState()
+    val games by app.repo.games.collectAsStateWithLifecycle()
     val game = remember(games, qv, st.channel?.id) {
         PlaybackQueue.gameId?.let { id -> games.firstOrNull { it.id == id } } ?: st.channel?.let { app.repo.gameFor(it) }
     }
@@ -342,6 +342,8 @@ private fun PlayerUi(
             onPanel = { if (fullscreen) sidePanel = !sidePanel }, onPip = onPip, showPanelButton = fullscreen,
             onMultiview = onMultiview, onRecord = onRecord,
         )
+        // Always-on score in the corner (full screen, while the controls are hidden).
+        if (!pip && fullscreen && !controls && app.settings.value.scorePill) com.fitztv.mobile.ui.ScorePill(game, Modifier.align(Alignment.TopStart).padding(16.dp), compact = true)
         // Who just scored, with their stats.
         if (!pip) com.fitztv.mobile.ui.ScoreAnimationHost(game, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = if (fullscreen) 72.dp else 12.dp), compact = !fullscreen)
     }
@@ -393,7 +395,7 @@ private fun PlayerUi(
             }
         }
         // Reminder / score alert: tap to switch to that game.
-        val al by alertFlow.collectAsState()
+        val al by alertFlow.collectAsStateWithLifecycle()
         al?.let { a ->
             Box(
                 Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp)
@@ -427,7 +429,7 @@ private fun VideoSurface(st: PlayerState, modifier: Modifier, onTap: () -> Unit,
             key(engine) {
                 AndroidView(factory = { engine.view.also { v -> (v.parent as? ViewGroup)?.removeView(v) } }, modifier = Modifier.fillMaxSize())
                 // Highlight over the game: game muted meanwhile, sound back when it ends or is closed.
-                val clip by com.fitztv.mobile.ui.ClipBus.clip.collectAsState()
+                val clip by com.fitztv.mobile.ui.ClipBus.clip.collectAsStateWithLifecycle()
                 clip?.let { c -> com.fitztv.mobile.ui.MobileClipOverlay(c, onDone = { com.fitztv.mobile.ui.ClipBus.clip.value = null }, modifier = Modifier.fillMaxSize()) }
             }
         }
@@ -518,7 +520,7 @@ private fun BoxScope.Controls(
 @Composable
 private fun SeekBar(st: PlayerState, controller: PlaybackController, onActivity: () -> Unit) {
     val t = st.timeline
-    val settings by FitzApp.instance.settings.state.collectAsState()
+    val settings by FitzApp.instance.settings.state.collectAsStateWithLifecycle()
     fun mmss(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
     val label = when (st.mode) {
         com.fitztv.player.PlayMode.VOD -> "${mmss(t.positionMs)} / ${mmss(t.durationMs)}"
@@ -526,7 +528,7 @@ private fun SeekBar(st: PlayerState, controller: PlaybackController, onActivity:
             "${mmss(System.currentTimeMillis() - st.archiveStartMs - t.positionMs)} behind live"
         com.fitztv.player.PlayMode.LIVE -> if (t.seekable && t.durationMs - t.positionMs > 5_000) "${mmss(t.durationMs - t.positionMs)} behind live" else null
     }
-    val moments by controller.moments.collectAsState()
+    val moments by controller.moments.collectAsStateWithLifecycle()
     label?.let { Text(it, color = Neon.Cyan, fontSize = 12.sp) }
     if (st.mode == com.fitztv.player.PlayMode.ARCHIVE && moments.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         androidx.compose.material3.TextButton(onClick = { controller.jumpMoment(false); onActivity() }, modifier = Modifier.heightIn(min = 44.dp)) { Text("◀ Key moment", color = Neon.Cyan, fontSize = 13.sp) }
@@ -645,8 +647,8 @@ private fun StreamList(onPlayIndex: (Int) -> Unit, qv: Int) {
 @Composable
 private fun GamesList(onPlayGame: (Game) -> Unit) {
     val app = FitzApp.instance
-    val settings by app.settings.state.collectAsState()
-    val games by app.repo.games.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val games by app.repo.games.collectAsStateWithLifecycle()
     val now = System.currentTimeMillis()
     // Other live games only (favourites first).
     val list = remember(games, settings) { app.repo.liveNow(null).filter { it.id != PlaybackQueue.gameId } }

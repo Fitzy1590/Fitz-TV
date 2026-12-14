@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +47,7 @@ import com.fitztv.ui.components.Fmt
 import com.fitztv.ui.components.NeonButton
 import com.fitztv.ui.components.NeonSurface
 import com.fitztv.ui.theme.Neon
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private const val WINDOW_MIN = 180          // 3 hours visible
 private const val DP_PER_MIN = 6
@@ -60,8 +60,8 @@ private const val DP_PER_MIN = 6
 fun GridGuide(sport: Sport?, settings: AppSettings) {
     val app = FitzApp.instance
     val context = LocalContext.current
-    val epg by app.repo.epg.collectAsState()
-    val channels by app.repo.channels.collectAsState()
+    val epg by app.repo.epg.collectAsStateWithLifecycle()
+    val channels by app.repo.channels.collectAsStateWithLifecycle()
     var nowTick by androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis())
     androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(30_000); nowTick = System.currentTimeMillis() } }
     val now = nowTick
