@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,11 +43,12 @@ import com.fitztv.ui.theme.Neon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Lets the user choose which channel to watch a game on (matched channels first). */
 @Composable
 fun ChannelPickerDialog(app: FitzApp, game: Game, onDismiss: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
@@ -70,7 +70,7 @@ fun ChannelPickerDialog(app: FitzApp, game: Game, onDismiss: () -> Unit) {
 @Composable
 fun StreamsPane(app: FitzApp, game: Game, onDismiss: () -> Unit, takeFocus: Boolean = true) {
     val context = LocalContext.current
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     var matched by remember { mutableStateOf<List<Channel>?>(null) }
     LaunchedEffect(game.id) {
         matched = app.repo.rankedStreams(game)

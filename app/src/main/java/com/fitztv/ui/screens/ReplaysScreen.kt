@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,19 +39,20 @@ import com.fitztv.ui.components.GameCard
 import com.fitztv.ui.components.NeonSurface
 import com.fitztv.ui.components.SectionTitle
 import com.fitztv.ui.theme.Neon
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Replay centre: finished games (catch-up / VOD) and the provider's sport replay library. */
 @Composable
 fun ReplaysScreen(app: FitzApp, sport: Sport?, onReplay: (Game) -> Unit) {
     val context = LocalContext.current
-    val settings by app.settings.state.collectAsState()
-    val games by app.repo.games.collectAsState()
-    val vod by app.repo.vod.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val games by app.repo.games.collectAsStateWithLifecycle()
+    val vod by app.repo.vod.collectAsStateWithLifecycle()
     val recent = remember(games, sport, settings.favoriteTeams) { app.repo.replayGames(sport) }
     val library = remember(vod, sport) { com.fitztv.data.VodLibrary.of(vod, sport, 300) }
     val zone = settings.zone()
 
-    val recordings by com.fitztv.record.Recorder.recordings.collectAsState()
+    val recordings by com.fitztv.record.Recorder.recordings.collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize().focusRestorerCompat(), contentPadding = PaddingValues(bottom = 48.dp)) {
         if (recordings.isNotEmpty()) {
             item { SectionTitle("My recordings  ${recordings.size}", icon = com.fitztv.ui.components.Glyph.Record) }

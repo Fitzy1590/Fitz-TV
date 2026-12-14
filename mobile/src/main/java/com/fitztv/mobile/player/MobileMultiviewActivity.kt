@@ -35,7 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -124,9 +123,9 @@ class MobileMultiviewActivity : ComponentActivity() {
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun Screen() {
-        val slots by Multiview.slots.collectAsState()
-        val v by version.collectAsState()
-        val au by audio.collectAsState()
+        val slots by Multiview.slots.collectAsStateWithLifecycle()
+        val v by version.collectAsStateWithLifecycle()
+        val au by audio.collectAsStateWithLifecycle()
         val bigLayout by Multiview.bigLayout.collectAsStateWithLifecycle()
         var menuFor by remember { mutableStateOf<Int?>(null) }
         var pickFor by remember { mutableStateOf<Int?>(null) }   // index to replace, or -1 to add
@@ -139,7 +138,7 @@ class MobileMultiviewActivity : ComponentActivity() {
             val tile: @Composable (Int, Modifier) -> Unit = { i, m ->
                 val s = slots[i]
                 val c = remember(s.id, v) { controllers[s.id] }
-                val st = c?.state?.collectAsState()?.value
+                val st = c?.state?.collectAsStateWithLifecycle()?.value
                 Box(m.background(Color.Black).combinedClickable(onClick = { audio.value = i; applyAudio(); hint++ }, onLongClick = { menuFor = i })) {
                     st?.engine?.let { e -> key(e) { AndroidView(factory = { e.view.also { x -> (x.parent as? ViewGroup)?.removeView(x) } }, modifier = Modifier.fillMaxSize()) } }
                     if (au == i && slots.size > 1) Box(Modifier.fillMaxSize().border(2.dp, Neon.Purple))
@@ -229,8 +228,8 @@ class MobileMultiviewActivity : ComponentActivity() {
 
     @Composable
     private fun GamePicker(onPick: (Game) -> Unit, onDismiss: () -> Unit) {
-        val games by app.repo.games.collectAsState()
-        val settings by app.settings.state.collectAsState()
+        val games by app.repo.games.collectAsStateWithLifecycle()
+        val settings by app.settings.state.collectAsStateWithLifecycle()
         val now = System.currentTimeMillis()
         val list = remember(games) {
             // Games already on screen are left out.

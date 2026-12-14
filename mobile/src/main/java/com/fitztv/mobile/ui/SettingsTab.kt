@@ -31,7 +31,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val zones = listOf(
     "", "Australia/Adelaide", "Australia/Darwin", "Australia/Sydney", "Australia/Melbourne", "Australia/Brisbane",
@@ -74,14 +74,14 @@ private fun <T> List<T>.after(v: T): T = this[(indexOf(v) + 1).mod(size)]
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsTab(app: FitzApp, onEditFavs: () -> Unit) {
-    val s by app.settings.state.collectAsState()
+    val s by app.settings.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf<SourceType?>(null) }
     var confirmRemove by remember { mutableStateOf<Source?>(null) }
     var editYt by remember { mutableStateOf(false) }
     var editPriority by remember { mutableStateOf(false) }
     var editToken by remember { mutableStateOf(false) }
-    val upd by app.updates.state.collectAsState()
+    val upd by app.updates.state.collectAsStateWithLifecycle()
     fun update(block: (AppSettings) -> AppSettings) = app.settings.update(block)
     var choice by remember { mutableStateOf<Choice?>(null) }
     fun engineLabel(e: Engine) = when (e) { Engine.AUTO -> "Auto (ExoPlayer, VLC if a stream won't play)"; Engine.EXOPLAYER -> "ExoPlayer only"; Engine.VLC -> "VLC only" }
@@ -253,7 +253,7 @@ fun SettingsTab(app: FitzApp, onEditFavs: () -> Unit) {
             }
         }
         item {
-            val report by app.repo.guideReport.collectAsState()
+            val report by app.repo.guideReport.collectAsStateWithLifecycle()
             Row2("Refresh games & scores (sports guide)", report ?: "Not refreshed since the app opened") { scope.launch { app.repo.refreshSchedule(force = true) } }
         }
         item { Row2("Refresh channels & TV guide", "Provider channel list and programme guide") { scope.launch { app.repo.refreshChannels(quiet = false) } } }
@@ -264,7 +264,7 @@ fun SettingsTab(app: FitzApp, onEditFavs: () -> Unit) {
         item { Row2("Auto-switch to my team", if (s.autoSwitchToTeam) "On — jump straight into your team's game at kick-off" else "Off — just alert me") { update { it.copy(autoSwitchToTeam = !it.autoSwitchToTeam) } } }
         item { Row2("Score & close-game alerts", if (s.scoreAlerts) "On — when your team scores or a game goes down to the wire" else "Off") { update { it.copy(scoreAlerts = !it.scoreAlerts) } } }
         item {
-            val recs by com.fitztv.record.Recorder.recordings.collectAsState()
+            val recs by com.fitztv.record.Recorder.recordings.collectAsStateWithLifecycle()
             val free = com.fitztv.record.Recorder.dir(androidx.compose.ui.platform.LocalContext.current).usableSpace / 1e9
             Row2("Recordings", "${recs.size} recordings • %.1f GB used • %.0f GB free (about 3–4 GB per hour of HD)".format(recs.sumOf { it.sizeBytes } / 1e9, free)) {}
         }
@@ -461,8 +461,8 @@ private data class Choice(val title: String, val options: List<Pair<String, () -
 /** Star the provider categories whose streams should be tried first. */
 @Composable
 private fun PriorityGroupsSheet(app: com.fitztv.FitzApp, onDone: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
-    val channels by app.repo.channels.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val channels by app.repo.channels.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     val all = remember(channels, settings.priorityGroups) { com.fitztv.data.PriorityGroups.options(channels, settings.priorityGroups) }
     val list = remember(all, query) {

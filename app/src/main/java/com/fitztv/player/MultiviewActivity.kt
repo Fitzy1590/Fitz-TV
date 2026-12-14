@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -242,8 +241,8 @@ private fun MultiviewScreen(
     onPick: (Game) -> Unit,
     onClose: () -> Unit,
 ) {
-    val slots by Multiview.slots.collectAsState()
-    val u by uiFlow.collectAsState()
+    val slots by Multiview.slots.collectAsStateWithLifecycle()
+    val u by uiFlow.collectAsStateWithLifecycle()
     val bigLayout by Multiview.bigLayout.collectAsStateWithLifecycle()
     val activity = androidx.compose.ui.platform.LocalContext.current as MultiviewActivity
     LaunchedEffect(u.tick, u.chrome) { if (u.chrome) { delay(3_500); uiFlow.update { it.copy(chrome = false) } } }
@@ -253,7 +252,7 @@ private fun MultiviewScreen(
         val tile: @Composable (Int, Modifier) -> Unit = { i, m ->
             val s = slots[i]
             val c = controllers(s.id)
-            val st = c?.state?.collectAsState()?.value
+            val st = c?.state?.collectAsStateWithLifecycle()?.value
             Box(m.background(Color.Black)) {
                 st?.engine?.let { e ->
                     key(e) { AndroidView(factory = { e.view.also { v -> (v.parent as? ViewGroup)?.removeView(v) } }, modifier = Modifier.fillMaxSize()) }
@@ -358,8 +357,8 @@ private fun MultiviewScreen(
 @Composable
 private fun GamePicker(onPick: (Game) -> Unit, modifier: Modifier) {
     val app = FitzApp.instance
-    val games by app.repo.games.collectAsState()
-    val settings by app.settings.state.collectAsState()
+    val games by app.repo.games.collectAsStateWithLifecycle()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     val now = System.currentTimeMillis()
     val list = remember(games) {
         // Games already on screen are left out.

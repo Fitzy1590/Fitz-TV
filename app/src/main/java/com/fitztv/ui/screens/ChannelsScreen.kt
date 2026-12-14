@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -19,11 +18,12 @@ import com.fitztv.player.PlaybackQueue
 import com.fitztv.sports.Sport
 import com.fitztv.ui.components.ChannelCard
 import com.fitztv.ui.components.EmptyHint
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun ChannelsScreen(channels: List<Channel>, sport: Sport?) {
     val context = LocalContext.current
-    val epg by FitzApp.instance.repo.epg.collectAsState()
+    val epg by FitzApp.instance.repo.epg.collectAsStateWithLifecycle()
     val list = remember(channels, sport) {
         channels.filter { sport == null || it.sport == sport }
             .sortedWith(compareBy<Channel> { it.group }.thenBy { it.variantKey }.thenByDescending { it.quality })

@@ -39,7 +39,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +66,7 @@ import com.fitztv.sports.Sport
 import com.fitztv.ui.components.Fmt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 enum class Tab(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Outlined.Home),
@@ -83,10 +83,10 @@ fun isWide(): Boolean = LocalConfiguration.current.screenWidthDp >= 600
 @Composable
 fun MobileMain(app: FitzApp) {
     val repo = app.repo
-    val settings by app.settings.state.collectAsState()
-    val games by repo.games.collectAsState()
-    val channels by repo.channels.collectAsState()
-    val status by repo.status.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val games by repo.games.collectAsStateWithLifecycle()
+    val channels by repo.channels.collectAsStateWithLifecycle()
+    val status by repo.status.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 

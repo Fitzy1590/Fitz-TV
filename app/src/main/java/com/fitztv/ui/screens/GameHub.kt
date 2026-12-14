@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +43,7 @@ import com.fitztv.ui.components.Tabular
 import com.fitztv.ui.theme.Neon
 import com.fitztv.ui.theme.SairaCondensed
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private enum class HubTab(val label: String) { STREAMS("Streams"), STATS("Box score"), REPLAYS("Replays") }
 
@@ -53,7 +53,7 @@ private enum class HubTab(val label: String) { STREAMS("Streams"), STATS("Box sc
  */
 @Composable
 fun GameHub(app: FitzApp, game: Game, startReplays: Boolean, onGame: (Game) -> Unit, onDismiss: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val tabs = remember(game.id, game.gameState) {

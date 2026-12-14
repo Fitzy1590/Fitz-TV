@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,11 +48,12 @@ import com.fitztv.player.PlaybackQueue
 import com.fitztv.sports.Sport
 import com.fitztv.ui.components.Fmt
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Ranked streams for a game (best first), plus every other channel for the sport. */
 @Composable
 fun StreamPickerDialog(app: FitzApp, game: Game, onDismiss: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = Neon.Bg2, modifier = Modifier.widthIn(max = 600.dp),
         title = {
@@ -71,7 +71,7 @@ fun StreamPickerDialog(app: FitzApp, game: Game, onDismiss: () -> Unit) {
 @Composable
 fun StreamsContent(app: FitzApp, game: Game, onDismiss: () -> Unit, listMax: androidx.compose.ui.unit.Dp = 460.dp) {
     val context = LocalContext.current
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     var ranked by remember { mutableStateOf<List<Channel>?>(null) }
     LaunchedEffect(game.id) { ranked = app.repo.rankedStreams(game) }
     val m = ranked.orEmpty()
@@ -121,9 +121,9 @@ fun StreamsContent(app: FitzApp, game: Game, onDismiss: () -> Unit, listMax: and
 /** Pick favourite teams from every team in every supported league, with search. */
 @Composable
 fun FavouritesDialog(app: FitzApp, onDone: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
-    val directory by app.repo.teams.teams.collectAsState()
-    val games by app.repo.games.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val directory by app.repo.teams.teams.collectAsStateWithLifecycle()
+    val games by app.repo.games.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { app.repo.teams.load() }
     var league by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }

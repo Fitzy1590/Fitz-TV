@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +45,7 @@ import com.fitztv.ui.components.Pill
 import com.fitztv.ui.theme.Neon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 private fun NeonDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
@@ -64,7 +64,7 @@ private data class WatchRow(val section: String, val icon: String, val label: St
 /** Watch a finished game: full replay (catch-up / VOD), YouTube highlights, or ESPN clips. */
 @Composable
 fun ReplayDialog(app: FitzApp, game: Game, onDismiss: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     NeonDialog(onDismiss) {
         Text(if (game.home.isNotBlank()) "${game.away} vs ${game.home}" else game.title, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = Neon.Text)
         Text(
@@ -81,7 +81,7 @@ fun ReplayDialog(app: FitzApp, game: Game, onDismiss: () -> Unit) {
 fun ReplayPane(app: FitzApp, game: Game, onDismiss: () -> Unit, takeFocus: Boolean = true) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val settings by app.settings.state.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     var options by remember { mutableStateOf<List<Repository.ReplayOption>?>(null) }
     var clips by remember { mutableStateOf<List<com.fitztv.sports.Clip>>(emptyList()) }
     LaunchedEffect(game.id) { options = kotlinx.coroutines.withTimeoutOrNull(20_000) { app.repo.replayOptions(game) } ?: emptyList() }
@@ -149,8 +149,8 @@ fun ReplayPane(app: FitzApp, game: Game, onDismiss: () -> Unit, takeFocus: Boole
 /** A favourite team: next 7 days and recent results (live games open straight in the player instead). */
 @Composable
 fun TeamDialog(app: FitzApp, team: String, onPlay: (Game) -> Unit, onPick: (Game) -> Unit, onReplay: (Game) -> Unit, onDismiss: () -> Unit) {
-    val settings by app.settings.state.collectAsState()
-    val games by app.repo.games.collectAsState()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val games by app.repo.games.collectAsStateWithLifecycle()
     val sched = remember(games, team) { app.repo.teamSchedule(team) }
     val zone = settings.zone()
     val focus = remember { FocusRequester() }

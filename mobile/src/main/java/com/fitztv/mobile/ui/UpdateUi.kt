@@ -6,7 +6,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.font.FontWeight
@@ -15,11 +14,12 @@ import androidx.compose.ui.unit.sp
 import com.fitztv.FitzApp
 import com.fitztv.update.UpdateState
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Prompt shown when a newer build is on GitHub. */
 @Composable
 fun UpdatePrompt(app: FitzApp) {
-    val state by app.updates.state.collectAsState()
+    val state by app.updates.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val release = when (val s = state) {
         is UpdateState.Available -> s.release
