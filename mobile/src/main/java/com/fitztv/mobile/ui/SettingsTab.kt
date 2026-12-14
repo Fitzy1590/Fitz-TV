@@ -217,6 +217,7 @@ fun SettingsTab(app: FitzApp, onEditFavs: () -> Unit) {
                 if (s.scoreAnimations) "On — a short card with the scorer's stats; a flame when they're on fire. NBA, NFL and soccer" else "Off",
                 if (s.scoreAnimations) "Turn off" else "Turn on",
             ) { update { it.copy(scoreAnimations = !it.scoreAnimations) } }
+            Row2("Score in the player corner", if (s.scorePill) "On — team colours, score and clock while a game is live" else "Off", if (s.scorePill) "Turn off" else "Turn on") { update { it.copy(scorePill = !it.scorePill) } }
         }
         if (s.scoreAnimations) item {
             Row2(

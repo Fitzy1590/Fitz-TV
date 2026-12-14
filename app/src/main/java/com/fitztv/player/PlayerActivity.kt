@@ -544,6 +544,9 @@ private fun PlayerScreen(
             ) { LiveStatsPanel(game, ov.statsPage, ov.statsScroll, ov.clipIndex, onPage = onStatsPage, onClips = onClips) }
         }
 
+        // ---- always-on score (top left), hidden while a side panel is open ----------------
+        if (settings.scorePill && ov.panel == Panel.NONE) com.fitztv.ui.components.ScorePill(game, Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 27.dp))
+
         // ---- who just scored, with their stats ---------------------------------------------
         com.fitztv.ui.components.ScoreAnimationHost(game, Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 150.dp))
 

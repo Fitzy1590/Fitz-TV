@@ -342,6 +342,8 @@ private fun PlayerUi(
             onPanel = { if (fullscreen) sidePanel = !sidePanel }, onPip = onPip, showPanelButton = fullscreen,
             onMultiview = onMultiview, onRecord = onRecord,
         )
+        // Always-on score in the corner (full screen, while the controls are hidden).
+        if (!pip && fullscreen && !controls && app.settings.value.scorePill) com.fitztv.mobile.ui.ScorePill(game, Modifier.align(Alignment.TopStart).padding(16.dp), compact = true)
         // Who just scored, with their stats.
         if (!pip) com.fitztv.mobile.ui.ScoreAnimationHost(game, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = if (fullscreen) 72.dp else 12.dp), compact = !fullscreen)
     }

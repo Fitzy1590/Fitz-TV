@@ -231,6 +231,7 @@ fun SettingsScreen(app: FitzApp) {
                 "Score cards (who scored, with stats)",
                 if (s.scoreAnimations) "On — a short card with the scorer's stats; a flame when they're on fire. NBA, NFL and soccer" else "Off",
             ) { update { it.copy(scoreAnimations = !it.scoreAnimations) } }
+            SettingRow("Score in the player corner", if (s.scorePill) "On — team colours, score and clock while a game is live" else "Off") { update { it.copy(scorePill = !it.scorePill) } }
             if (s.scoreAnimations) SettingRow(
                 "Score card delay", "${s.scoreDelaySeconds} seconds — hold cards back to match how far behind real time your stream is", action = "Change",
             ) { update { it.copy(scoreDelaySeconds = listOf(0, 10, 20, 30, 45, 60, 90, 120).let { l -> l.firstOrNull { v -> v > it.scoreDelaySeconds } ?: l.first() }) } }
