@@ -241,7 +241,11 @@ class ExoEngine(
         // hear stays constant when another window stalls or reconnects.
         if (multiview) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, volume <= 0f).build()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, volume <= 0f)
+                // Windows without sound take at most 720p from adaptive (HLS) streams: less decoding
+                // and bandwidth with 3-4 windows. The window you hear keeps full quality.
+                .apply { if (volume <= 0f) setMaxVideoSize(1280, 720) else clearVideoSizeConstraints() }
+                .build()
         }
     }
 

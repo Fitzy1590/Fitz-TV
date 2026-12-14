@@ -13,6 +13,8 @@ object Multiview {
     const val MAX = 4
     private val _slots = MutableStateFlow<List<MultiviewSlot>>(emptyList())
     val slots: StateFlow<List<MultiviewSlot>> = _slots
+    /** With 4 windows: one big + three stacked (true) or a 2×2 grid (false). Both apps. */
+    val bigLayout = MutableStateFlow(false)
 
     /** Multiview screen of the running app (set by the TV / phone app; an Activity class on Android). */
     var activity: Class<*>? = null

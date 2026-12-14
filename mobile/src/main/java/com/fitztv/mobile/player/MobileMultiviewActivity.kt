@@ -55,6 +55,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.fitztv.FitzApp
 import com.fitztv.data.Game
@@ -126,6 +127,7 @@ class MobileMultiviewActivity : ComponentActivity() {
         val slots by Multiview.slots.collectAsState()
         val v by version.collectAsState()
         val au by audio.collectAsState()
+        val bigLayout by Multiview.bigLayout.collectAsStateWithLifecycle()
         var menuFor by remember { mutableStateOf<Int?>(null) }
         var pickFor by remember { mutableStateOf<Int?>(null) }   // index to replace, or -1 to add
         var hint by remember { mutableIntStateOf(1) }
@@ -167,7 +169,13 @@ class MobileMultiviewActivity : ComponentActivity() {
                     tile(0, Modifier.weight(1f).fillMaxWidth())
                     Row(Modifier.weight(1f)) { tile(1, Modifier.weight(1f).fillMaxHeight()); tile(2, Modifier.weight(1f).fillMaxHeight()) }
                 }
-                else -> Column(Modifier.fillMaxSize()) {
+                else -> if (bigLayout && landscape) Row(Modifier.fillMaxSize()) {
+                    tile(0, Modifier.weight(2f).fillMaxHeight())   // 2:1 keeps the three small windows 16:9
+                    Column(Modifier.weight(1f).fillMaxHeight()) { (1..3).forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
+                } else if (bigLayout) Column(Modifier.fillMaxSize()) {
+                    tile(0, Modifier.weight(2f).fillMaxWidth())
+                    Row(Modifier.weight(1f)) { (1..3).forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) } }
+                } else Column(Modifier.fillMaxSize()) {
                     Row(Modifier.weight(1f)) { tile(0, Modifier.weight(1f).fillMaxHeight()); tile(1, Modifier.weight(1f).fillMaxHeight()) }
                     Row(Modifier.weight(1f)) { tile(2, Modifier.weight(1f).fillMaxHeight()); tile(3, Modifier.weight(1f).fillMaxHeight()) }
                 }
@@ -195,6 +203,7 @@ class MobileMultiviewActivity : ComponentActivity() {
                         }
                         add("Change game" to { pickFor = i })
                         add("Sound on this window" to { audio.value = i; applyAudio() })
+                        if (slots.size == Multiview.MAX) add((if (bigLayout) "Show as 2×2 grid" else "Show one big + three") to { Multiview.bigLayout.value = !bigLayout })
                         add("Watch this one full screen" to {
                             s?.let { PlaybackQueue.launch(this@MobileMultiviewActivity, it.channels, 0, it.game?.id); Multiview.clear(); finish() }
                         })
@@ -224,7 +233,9 @@ class MobileMultiviewActivity : ComponentActivity() {
         val settings by app.settings.state.collectAsState()
         val now = System.currentTimeMillis()
         val list = remember(games) {
-            games.filter { it.gameState == GameState.LIVE || (it.gameState == GameState.PRE && it.startUtcMillis - now < 6 * 3_600_000L) }
+            // Games already on screen are left out.
+            val shown = Multiview.slots.value.mapNotNull { it.game?.id }.toSet()
+            games.filter { it.id !in shown && (it.gameState == GameState.LIVE || (it.gameState == GameState.PRE && it.startUtcMillis - now < 6 * 3_600_000L)) }
                 .sortedWith(compareByDescending<Game> { settings.isFavourite(it) }.thenBy { it.gameState != GameState.LIVE }.thenBy { it.startUtcMillis })
         }
         AlertDialog(

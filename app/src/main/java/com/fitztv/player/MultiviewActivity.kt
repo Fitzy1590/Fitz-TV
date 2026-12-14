@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.tv.material3.Text
 import com.fitztv.FitzApp
@@ -144,7 +145,12 @@ class MultiviewActivity : ComponentActivity() {
     }
 
     private fun neighbour(i: Int, keyCode: Int, n: Int): Int = when (n) {
-        4 -> when (keyCode) {
+        4 -> if (Multiview.bigLayout.value) when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> 0
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (i == 0) 1 else i
+            KeyEvent.KEYCODE_DPAD_UP -> if (i >= 2) i - 1 else i
+            else -> if (i in 1..2) i + 1 else i
+        } else when (keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> if (i % 2 == 1) i - 1 else i
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (i % 2 == 0) i + 1 else i
             KeyEvent.KEYCODE_DPAD_UP -> if (i >= 2) i - 2 else i
@@ -216,6 +222,7 @@ class MultiviewActivity : ComponentActivity() {
             "audio" -> { ui.update { it.copy(audio = it.focus) }; applyAudio() }
             "change" -> ui.update { it.copy(picker = true, menu = true) }
             "add" -> ui.update { it.copy(picker = true) }
+            "layout" -> { Multiview.bigLayout.update { !it }; ui.update { it.copy(tick = it.tick + 1) } }
             "next" -> slot?.let { s -> controllers[s.id]?.let { c -> val list = s.channels; val cur = c.state.value.channel; val i = list.indexOfFirst { it.id == cur?.id }; c.play(list[(i + 1).mod(list.size)], list) } }
             "remove" -> Multiview.remove(u.focus)
             "full" -> slot?.let { s ->
@@ -237,6 +244,7 @@ private fun MultiviewScreen(
 ) {
     val slots by Multiview.slots.collectAsState()
     val u by uiFlow.collectAsState()
+    val bigLayout by Multiview.bigLayout.collectAsStateWithLifecycle()
     val activity = androidx.compose.ui.platform.LocalContext.current as MultiviewActivity
     LaunchedEffect(u.tick, u.chrome) { if (u.chrome) { delay(3_500); uiFlow.update { it.copy(chrome = false) } } }
     BackHandler(enabled = u.menu || u.picker || u.moving) { uiFlow.update { it.copy(menu = false, picker = false, moving = false) } }
@@ -287,7 +295,10 @@ private fun MultiviewScreen(
                 tile(0, Modifier.weight(2f).fillMaxHeight())
                 Column(Modifier.weight(1f).fillMaxHeight()) { tile(1, Modifier.weight(1f).fillMaxWidth()); tile(2, Modifier.weight(1f).fillMaxWidth()) }
             }
-            else -> Column(Modifier.fillMaxSize()) {
+            else -> if (bigLayout) Row(Modifier.fillMaxSize()) {
+                tile(0, Modifier.weight(2f).fillMaxHeight())   // 2:1 keeps the three small windows 16:9
+                Column(Modifier.weight(1f).fillMaxHeight()) { (1..3).forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
+            } else Column(Modifier.fillMaxSize()) {
                 Row(Modifier.weight(1f)) { tile(0, Modifier.weight(1f).fillMaxHeight()); tile(1, Modifier.weight(1f).fillMaxHeight()) }
                 Row(Modifier.weight(1f)) { tile(2, Modifier.weight(1f).fillMaxHeight()); tile(3, Modifier.weight(1f).fillMaxHeight()) }
             }
@@ -321,6 +332,7 @@ private fun MultiviewScreen(
                     add(Triple("move", com.fitztv.ui.components.Glyph.Move, "Move this window"))
                     add(Triple("change", com.fitztv.ui.components.Glyph.Swap, "Change game in this window"))
                     add(Triple("audio", com.fitztv.ui.components.Glyph.Sound, "Sound on this window"))
+                    if (slots.size == Multiview.MAX) add(Triple("layout", com.fitztv.ui.components.Glyph.Multiview, if (bigLayout) "Show as 2×2 grid" else "Show one big + three"))
                     if (slots.size >= 3 && u.focus != 0) add(Triple("big", com.fitztv.ui.components.Glyph.Big, "Make this the big window"))
                     add(Triple("next", com.fitztv.ui.components.Glyph.NextStream, "Try next stream for this game"))
                     add(Triple("full", com.fitztv.ui.components.Glyph.Fullscreen, "Watch this one full screen"))
@@ -350,7 +362,9 @@ private fun GamePicker(onPick: (Game) -> Unit, modifier: Modifier) {
     val settings by app.settings.state.collectAsState()
     val now = System.currentTimeMillis()
     val list = remember(games) {
-        games.filter { it.gameState == GameState.LIVE || (it.gameState == GameState.PRE && it.startUtcMillis - now < 6 * 3_600_000L) }
+        // Games already on screen are left out.
+        val shown = Multiview.slots.value.mapNotNull { it.game?.id }.toSet()
+        games.filter { it.id !in shown && (it.gameState == GameState.LIVE || (it.gameState == GameState.PRE && it.startUtcMillis - now < 6 * 3_600_000L)) }
             .sortedWith(compareByDescending<Game> { settings.isFavourite(it) }.thenBy { it.gameState != GameState.LIVE }.thenBy { it.startUtcMillis })
     }
     val first = remember { FocusRequester() }
