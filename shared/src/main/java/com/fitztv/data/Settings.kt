@@ -60,6 +60,10 @@ data class AppSettings(
     val scoreAnimations: Boolean = true,
     /** A small score in the corner of the player while a game is live (team colours, score, clock). */
     val scorePill: Boolean = true,
+    /** Multiview: the last set of games (ids, 2+), one big + three layout, live-scores bar. */
+    val multiviewGames: List<String> = emptyList(),
+    val multiviewBig: Boolean = false,
+    val multiviewTicker: Boolean = true,
     /** Seconds to hold each score card back so it matches how far behind real time your stream runs. */
     val scoreDelaySeconds: Int = 30,
     /** Game ids with a kick-off reminder. */

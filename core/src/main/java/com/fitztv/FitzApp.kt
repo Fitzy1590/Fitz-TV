@@ -52,8 +52,24 @@ abstract class FitzApp : Application(), Configuration.Provider {
             repo.loadFromDisk()
             repo.refreshIfStale()
         }
+        rememberMultiview()
         com.fitztv.player.Multiview.onWindowsChanged = { n -> com.fitztv.data.ConnectionGuard.windowsChanged(this, settings.value, n) }
         RefreshWorker.schedule(this)
+    }
+
+    /** Multiview layout, live-scores bar and last set of games survive app restarts (both apps). */
+    private fun rememberMultiview() {
+        val mv = com.fitztv.player.Multiview
+        mv.bigLayout.value = settings.value.multiviewBig
+        mv.ticker.value = settings.value.multiviewTicker
+        scope.launch { mv.bigLayout.collect { b -> if (b != settings.value.multiviewBig) settings.update { it.copy(multiviewBig = b) } } }
+        scope.launch { mv.ticker.collect { b -> if (b != settings.value.multiviewTicker) settings.update { it.copy(multiviewTicker = b) } } }
+        scope.launch {
+            mv.slots.collect { l ->
+                val ids = l.mapNotNull { it.game?.id }
+                if (ids.size >= 2 && ids != settings.value.multiviewGames) settings.update { it.copy(multiviewGames = ids) }
+            }
+        }
     }
 
     private fun startScreen(context: Context, screen: Class<*>) {

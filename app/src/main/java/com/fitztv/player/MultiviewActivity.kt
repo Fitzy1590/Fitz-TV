@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.Text
 import com.fitztv.FitzApp
 import com.fitztv.data.Game
@@ -87,10 +88,33 @@ class MultiviewActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             FitzTheme {
-                MultiviewScreen(controllers = { id -> controllerFor(id) }, uiFlow = ui, onPick = ::addGame, onClose = ::finish)
+                MultiviewScreen(controllers = { id -> controllerFor(id) }, uiFlow = ui, onPick = ::addGame, onRestore = ::restoreGames, onClose = ::finish)
             }
         }
         lifecycleScope.launch { Multiview.slots.collect { syncPlayers() } }
+        // A game in a window has ended: say so, so it can be swapped (window menu › Change game).
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                app.repo.games.collect { gs ->
+                    val over = Multiview.slots.value.filter { s -> s.id !in endedSeen && s.game != null && gs.firstOrNull { it.id == s.game?.id }?.gameState == GameState.FINAL }
+                    if (over.isEmpty()) return@collect
+                    endedSeen += over.map { it.id }
+                    val msg = "${over.first().title} has ended – select it, press OK, then Change game"
+                    ui.update { it.copy(warning = msg) }
+                    launch { delay(12_000); ui.update { if (it.warning == msg) it.copy(warning = null) else it } }
+                }
+            }
+        }
+    }
+
+    private val endedSeen = HashSet<String>()
+
+    /** Brings back the last multiview's games that are still live (up to 4 windows). */
+    private fun restoreGames(list: List<Game>) {
+        ui.update { it.copy(picker = false, menu = false) }
+        lifecycleScope.launch {
+            list.forEach { g -> Multiview.slotFor(g, app.repo.rankedStreams(g))?.let { Multiview.add(it) } }
+        }
     }
 
     private fun controllerFor(id: String): PlaybackController? = controllers[id]
@@ -242,6 +266,7 @@ private fun MultiviewScreen(
     controllers: (String) -> PlaybackController?,
     uiFlow: MutableStateFlow<MvUi>,
     onPick: (Game) -> Unit,
+    onRestore: (List<Game>) -> Unit,
     onClose: () -> Unit,
 ) {
     val slots by Multiview.slots.collectAsStateWithLifecycle()
@@ -368,13 +393,14 @@ private fun MultiviewScreen(
             }
         }
 
-        if (u.picker) GamePicker(onPick = onPick, modifier = Modifier.align(Alignment.Center))
+        // "Change game" (menu flag set) replaces one window: no restore offer there.
+        if (u.picker) GamePicker(onPick = onPick, onRestore = if (u.menu) null else onRestore, modifier = Modifier.align(Alignment.Center))
     }
 }
 
 /** Live and upcoming games (favourites first) plus quick channels, for filling a window. */
 @Composable
-private fun GamePicker(onPick: (Game) -> Unit, modifier: Modifier) {
+private fun GamePicker(onPick: (Game) -> Unit, onRestore: ((List<Game>) -> Unit)?, modifier: Modifier) {
     val app = FitzApp.instance
     val games by app.repo.games.collectAsStateWithLifecycle()
     val settings by app.settings.state.collectAsStateWithLifecycle()
@@ -385,15 +411,31 @@ private fun GamePicker(onPick: (Game) -> Unit, modifier: Modifier) {
         games.filter { it.id !in shown && (it.gameState == GameState.LIVE || (it.gameState == GameState.PRE && it.startUtcMillis - now < 6 * 3_600_000L)) }
             .sortedWith(compareByDescending<Game> { settings.isFavourite(it) }.thenBy { it.gameState != GameState.LIVE }.thenBy { it.startUtcMillis })
     }
+    // The last multiview's games that are live and not on screen yet.
+    val last = remember(games) {
+        val shown = Multiview.slots.value.mapNotNull { it.game?.id }.toSet()
+        settings.multiviewGames.mapNotNull { id -> games.firstOrNull { it.id == id } }.filter { it.gameState == GameState.LIVE && it.id !in shown }
+    }
+    val restore = onRestore?.takeIf { last.isNotEmpty() }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(50); runCatching { first.requestFocus() } }
     Column(modifier.width(560.dp).background(Neon.Bg2.copy(alpha = 0.97f), RoundedCornerShape(16.dp)).border(1.dp, Neon.Line, RoundedCornerShape(16.dp)).padding(20.dp)) {
         Text("Choose a game", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Neon.Text)
         Spacer(Modifier.height(12.dp))
+        if (restore != null) {
+            NeonSurface(onClick = { restore(last) }, modifier = Modifier.fillMaxWidth().focusRequester(first), radius = 10.dp) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.tv.material3.Icon(com.fitztv.ui.components.Glyph.Multiview, null, tint = Neon.Purple, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Bring back your last multiview: " + last.joinToString(", ") { it.matchup }, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         if (list.isEmpty()) Text("No live or upcoming games", color = Neon.TextDim)
         LazyColumn(Modifier.heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(list.withIndex().toList(), key = { it.value.id }) { (i, g) ->
-                NeonSurface(onClick = { onPick(g) }, modifier = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier), radius = 10.dp) {
+                NeonSurface(onClick = { onPick(g) }, modifier = Modifier.fillMaxWidth().then(if (i == 0 && restore == null) Modifier.focusRequester(first) else Modifier), radius = 10.dp) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (settings.isFavourite(g)) { androidx.tv.material3.Icon(com.fitztv.ui.components.Glyph.Star, "My team", tint = Neon.Purple, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(8.dp)) }
                         Pill(g.league, Neon.TextDim)
