@@ -119,6 +119,12 @@ fun HomeTab(
             (favLive + bigLive + favNext + live).distinctBy { it.id }.take(6)
         }
         if (heroItems.isNotEmpty()) header("hero") { FeaturedTrio(heroItems.take(3), settings, onWatch = onGame, onStreams = onPick) }
+        // ---- At a glance: countdowns to the next games, and the ladder when one sport is chosen ----
+        header("glance") {
+            val next = remember(filtered, bucket) { filtered.filter { it.gameState == GameState.PRE && it.startUtcMillis > now }.sortedBy { it.startUtcMillis }.take(3) }
+            val league = remember(filtered, sport) { sport?.let { filtered.groupingBy { it.league }.eachCount().maxByOrNull { it.value }?.key } }
+            GlancePanels(next, league, now, onPick)
+        }
         // ---- Live & upcoming ----
         val liveAndSoon = (live + rows.filter { it.first == "Starting soon" || it.first == "Later today" }.flatMap { it.second }).distinctBy { it.id }
         if (live.isNotEmpty()) {

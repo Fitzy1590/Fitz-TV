@@ -165,7 +165,7 @@ fun MobileMain(app: FitzApp) {
                 }
                 if (tab != Tab.SETTINGS && !searching) {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { SportChip("All sports", sport == null, null) { sport = null } }
+                        item { SportChip("All sports", sport == null, Glyph.Multiview) { sport = null } }
                         items(Sport.tabs.filter { s -> settings.sportVisible(s) || (liveBySport[s] ?: 0) > 0 }, key = { it.name }) { s ->
                             val live = liveBySport[s] ?: 0
                             SportChip(s.label + if (live > 0) " · $live live" else "", sport == s, Glyph.sport(s), sportLogo[s].takeUnless { com.fitztv.sports.SportLogos.useGeneric(s) }) { sport = s }

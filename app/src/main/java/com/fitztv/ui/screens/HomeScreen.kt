@@ -134,6 +134,12 @@ fun HomeScreen(
             FeaturedTrio(heroItems.take(3), settings, onWatch = onGame, onStreams = onPick,
                 modifier = Modifier.onFocusChanged { if (it.hasFocus) scope.launch { listState.animateScrollToItem(0) } })
         }
+        // ---- At a glance: countdowns to the next games, and the ladder when one sport is chosen ----
+        item(key = "glance") {
+            val next = remember(filtered, bucket) { filtered.filter { it.gameState == GameState.PRE && it.startUtcMillis > now }.sortedBy { it.startUtcMillis }.take(3) }
+            val league = remember(filtered, sport) { sport?.let { filtered.groupingBy { it.league }.eachCount().maxByOrNull { it.value }?.key } }
+            GlanceRow(next, league, now, onPick)
+        }
         // ---- Live & upcoming ----
         if (live.isNotEmpty()) {
             item(key = "t:now") { SectionTitle("Live now  ${live.size}", live = true) }

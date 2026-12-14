@@ -144,7 +144,7 @@ fun MainScreen(app: FitzApp) {
                     contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    item { NeonButton("All sports", onClick = { sport = null }, selected = sport == null) }
+                    item { NeonButton("All sports", onClick = { sport = null }, selected = sport == null, icon = com.fitztv.ui.components.Glyph.Multiview) }
                     items(visible, key = { it.name }) { s ->
                         val liveCount = liveBySport[s] ?: 0
                         NeonButton(
