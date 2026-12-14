@@ -68,10 +68,10 @@ fun NeonSurface(
             focusedContentColor = Neon.Text,
             pressedContainerColor = Neon.SurfaceHi,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, Neon.Line), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, Neon.Purple), shape = shape),
+            focusedBorder = Border(BorderStroke(3.dp, Neon.Purple), shape = shape),
         ),
         glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow.None),
         content = content,
