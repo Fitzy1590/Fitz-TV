@@ -133,7 +133,7 @@ Status key: `[x]` done and verified in CI · `[~]` done, needs device verificati
 - [~] Focus: `NeonSurface` 1.05× scale + 3 dp theme-accent border
   - Verify: posters in Home/Fixtures rows don't clip neighbours or the row edge when focused.
 - [x] AFR (refresh-rate matching): already built (`ExoEngine` seamless strategy + `PlayerActivity.matchDisplayMode`)
-- [ ] Owner decision: brief keymap (▲▼ volume, ◀▶ scrub, OK pause) vs current (▲▼ zap, ◀▶ panels, OK controls)
+- [x] Owner decision 2026-12-14: keep current keymap (▲▼ zap, ◀▶ panels, OK controls); brief keymap not built
 - [ ] Owner decision: Obsidian HUD palette vs voted style D + theme picker (could be one more palette)
 - [ ] Audible focus click (`AudioManager.playSoundEffect`)
 - [ ] Speech EQ `AudioProcessor` (PCM only, off by default)

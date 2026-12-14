@@ -79,7 +79,7 @@ given · [UNCERTAIN] verify before acting · [UNKNOWN] not determinable here.
   `collectAsState()` (e.g. `PlayerActivity.kt:450`). Low impact (players are released on stop), but a rule breach.
 - [ESTABLISHED] Player keymap today: ▲▼ zap channels, ◀ games panel, ▶ streams panel, OK controls,
   media keys play/pause and ±3 s. The brief's keymap (▲▼ volume, ◀▶ scrub, OK pause) would replace
-  zapping and both panels. Not changed; decision with the owner.
+  zapping and both panels. Owner decision 2026-12-14: keep the current keymap.
 
 ### 3.6 Release pipeline (governance risk)
 - [ESTABLISHED] `build.yml` runs on every push to any branch and publishes `build-N` with
@@ -94,7 +94,7 @@ given · [UNCERTAIN] verify before acting · [UNKNOWN] not determinable here.
 |---|---|---|
 | Focus 1.05× / 3 dp | Done (`NeonSurface`) | Keep theme accent |
 | Audible focus click | Not built | `AudioManager.playSoundEffect(FX_FOCUS_NAVIGATION_*)` in `NeonSurface.onFocusChanged`, skip first programmatic focus. TV remotes have no haptics [PLAUSIBLE] |
-| Brief keymap | Not built | Owner decision (§3.5). If wanted, add as opt-in setting; ▲▼ volume conflicts with system/HDMI-CEC volume, which Android TV routes to the TV/AVR [PLAUSIBLE] |
+| Brief keymap | Declined by owner 2026-12-14 | Current keymap kept (§3.5) |
 | 15 s back buffer / instant rewind | Done via `setBackBuffer(15_000)` | No custom ring buffer: Media3 already keeps samples in RAM |
 | Keyframe scrubbing | Not changed | Keep exact seeks for ±3 s; `SeekParameters.CLOSEST_SYNC` only for a future long-scrub mode. "<10 ms" / "sub-30 ms" seek targets are unmeasured |
 | Thumbnail preview while scrubbing | Not built | Live IPTV has no trick-play/thumbnail track [PLAUSIBLE]; would need decoding a second stream. Not recommended |
