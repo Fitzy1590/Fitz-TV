@@ -15,6 +15,8 @@ object Multiview {
     val slots: StateFlow<List<MultiviewSlot>> = _slots
     /** With 4 windows: one big + three stacked (true) or a 2×2 grid (false). Both apps. */
     val bigLayout = MutableStateFlow(false)
+    /** Live-scores bar along the bottom (other live games). Both apps. */
+    val ticker = MutableStateFlow(true)
 
     /** Multiview screen of the running app (set by the TV / phone app; an Activity class on Android). */
     var activity: Class<*>? = null
@@ -51,6 +53,15 @@ object Multiview {
     private fun warnIfOverLimit() { onWindowsChanged?.invoke(_slots.value.size) }
 
     fun open(host: Any) { opener?.invoke(host) }
+
+    /** "NBA  LAL 98–92 BOS  Q4 2:31   ·   …" for live games that are not on screen; blank if none. */
+    fun tickerText(games: List<Game>): String {
+        val shown = _slots.value.mapNotNull { it.game?.id }.toSet()
+        return games.filter { it.gameState == com.fitztv.data.GameState.LIVE && it.id !in shown && it.home.isNotBlank() }
+            .joinToString("   ·   ") { g ->
+                "${g.league}  ${g.awayShort.ifBlank { g.away }} ${g.awayScore ?: 0}–${g.homeScore ?: 0} ${g.homeShort.ifBlank { g.home }}  ${g.statusText}".trim()
+            }
+    }
 
     fun slotFor(game: Game?, channels: List<Channel>, index: Int = 0): MultiviewSlot? {
         if (channels.isEmpty()) return null

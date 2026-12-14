@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -221,6 +222,7 @@ class MultiviewActivity : ComponentActivity() {
             "audio" -> { ui.update { it.copy(audio = it.focus) }; applyAudio() }
             "change" -> ui.update { it.copy(picker = true, menu = true) }
             "add" -> ui.update { it.copy(picker = true) }
+            "ticker" -> Multiview.ticker.update { !it }
             "layout" -> { Multiview.bigLayout.update { !it }; ui.update { it.copy(tick = it.tick + 1) } }
             "next" -> slot?.let { s -> controllers[s.id]?.let { c -> val list = s.channels; val cur = c.state.value.channel; val i = list.indexOfFirst { it.id == cur?.id }; c.play(list[(i + 1).mod(list.size)], list) } }
             "remove" -> Multiview.remove(u.focus)
@@ -234,6 +236,7 @@ class MultiviewActivity : ComponentActivity() {
     internal val uiState get() = ui
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun MultiviewScreen(
     controllers: (String) -> PlaybackController?,
@@ -268,8 +271,12 @@ private fun MultiviewScreen(
                             color = Neon.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, style = com.fitztv.ui.components.Tabular,
                         )
                     }
-                } else if (u.audio == i && slots.size > 1) {
-                    androidx.tv.material3.Icon(com.fitztv.ui.components.Glyph.Sound, "Sound on", tint = Neon.Text, modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(16.dp))
+                } else {
+                    // Clean view: score stays visible; channel windows show only the sound mark.
+                    Row(Modifier.align(Alignment.TopStart).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (u.audio == i && slots.size > 1) { androidx.tv.material3.Icon(com.fitztv.ui.components.Glyph.Sound, "Sound on", tint = Neon.Text, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(8.dp)) }
+                        com.fitztv.ui.components.ScorePill(s.game, compact = true)
+                    }
                 }
                 // Score cards only in the window with sound.
                 if (u.audio == i) com.fitztv.ui.components.ScoreAnimationHost(s.game, Modifier.align(Alignment.BottomStart).padding(8.dp), compact = slots.size > 1)
@@ -303,12 +310,23 @@ private fun MultiviewScreen(
             }
         }
 
+        val games by FitzApp.instance.repo.games.collectAsStateWithLifecycle()
+        val tickerOn by Multiview.ticker.collectAsStateWithLifecycle()
+        val tickerText = remember(games, slots) { Multiview.tickerText(games) }
+        if (tickerOn && tickerText.isNotBlank()) {
+            Text(
+                tickerText, color = Neon.Text, fontSize = 14.sp, maxLines = 1, style = com.fitztv.ui.components.Tabular,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Neon.Bg.copy(alpha = 0.85f))
+                    .padding(horizontal = 48.dp, vertical = 8.dp).basicMarquee(iterations = Int.MAX_VALUE),
+            )
+        }
+
         if (u.chrome && !u.menu && !u.picker) {
             Text(
                 if (u.moving) "Move mode: arrows swap this window · OK when done"
                 else "Arrows select a window and its sound · OK opens the window menu",
                 color = Neon.TextDim, fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).background(Neon.Bg.copy(alpha = 0.75f), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = if (tickerOn && tickerText.isNotBlank()) 52.dp else 12.dp).background(Neon.Bg.copy(alpha = 0.75f), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
 
@@ -331,6 +349,7 @@ private fun MultiviewScreen(
                     add(Triple("move", com.fitztv.ui.components.Glyph.Move, "Move this window"))
                     add(Triple("change", com.fitztv.ui.components.Glyph.Swap, "Change game in this window"))
                     add(Triple("audio", com.fitztv.ui.components.Glyph.Sound, "Sound on this window"))
+                    add(Triple("ticker", com.fitztv.ui.components.Glyph.Stats, if (Multiview.ticker.value) "Hide live scores bar" else "Show live scores bar"))
                     if (slots.size == Multiview.MAX) add(Triple("layout", com.fitztv.ui.components.Glyph.Multiview, if (bigLayout) "Show as 2×2 grid" else "Show one big + three"))
                     if (slots.size >= 3 && u.focus != 0) add(Triple("big", com.fitztv.ui.components.Glyph.Big, "Make this the big window"))
                     add(Triple("next", com.fitztv.ui.components.Glyph.NextStream, "Try next stream for this game"))

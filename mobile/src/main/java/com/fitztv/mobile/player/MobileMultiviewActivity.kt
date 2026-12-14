@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -179,10 +180,18 @@ class MobileMultiviewActivity : ComponentActivity() {
                     Row(Modifier.weight(1f)) { tile(2, Modifier.weight(1f).fillMaxHeight()); tile(3, Modifier.weight(1f).fillMaxHeight()) }
                 }
             }
+            val games by app.repo.games.collectAsStateWithLifecycle()
+            val tickerOn by Multiview.ticker.collectAsStateWithLifecycle()
+            val tickerText = remember(games, slots) { Multiview.tickerText(games) }
+            if (tickerOn && tickerText.isNotBlank()) Text(
+                tickerText, color = Color.White, fontSize = 12.sp, maxLines = 1,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Neon.Bg.copy(alpha = 0.85f))
+                    .padding(horizontal = 12.dp, vertical = 4.dp).basicMarquee(iterations = Int.MAX_VALUE),
+            )
             if (hint > 0) Text(
                 "Tap a window for its sound · long-press for more",
                 color = Color.White, fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).background(Neon.Bg.copy(alpha = 0.8f), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 36.dp).background(Neon.Bg.copy(alpha = 0.8f), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
 
@@ -202,6 +211,7 @@ class MobileMultiviewActivity : ComponentActivity() {
                         }
                         add("Change game" to { pickFor = i })
                         add("Sound on this window" to { audio.value = i; applyAudio() })
+                        add((if (Multiview.ticker.value) "Hide live scores bar" else "Show live scores bar") to { Multiview.ticker.value = !Multiview.ticker.value })
                         if (slots.size == Multiview.MAX) add((if (bigLayout) "Show as 2×2 grid" else "Show one big + three") to { Multiview.bigLayout.value = !bigLayout })
                         add("Watch this one full screen" to {
                             s?.let { PlaybackQueue.launch(this@MobileMultiviewActivity, it.channels, 0, it.game?.id); Multiview.clear(); finish() }
