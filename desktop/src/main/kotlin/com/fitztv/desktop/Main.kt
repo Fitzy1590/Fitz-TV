@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import com.fitztv.data.Repository
 import com.fitztv.data.SettingsStore
 import com.fitztv.player.EngineCallback
+import com.fitztv.player.WatchAction
 import com.fitztv.player.ErrorKind
 import com.sun.jna.Native
 import kotlinx.coroutines.delay
@@ -49,6 +50,17 @@ fun main() {
         var failure by remember { mutableStateOf<String?>(null) }
         val canvas = remember { Canvas().apply { background = java.awt.Color.BLACK } }
         var bounds by remember { mutableStateOf(java.awt.Rectangle(0, 0, 640, 360)) }
+        val ctl = remember { WatchController() }
+        val act: (WatchAction) -> Unit = { a ->
+            val e = engine
+            when (a) {
+                WatchAction.MUTE -> e?.setMuted(!e.info.value.muted)
+                WatchAction.PAUSE -> e?.let { if (it.info.value.paused) it.resume() else it.pause() }
+                WatchAction.FULLSCREEN -> state.placement = if (state.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen
+                WatchAction.BACK -> if (state.placement == WindowPlacement.Fullscreen) state.placement = WindowPlacement.Floating
+                else -> {}
+            }
+        }
         var windowVisible by remember { mutableStateOf(true) }
         // The app plays only what the user adds: nothing until a source exists, then the first channel found (D2 replaces this with the guide).
         val sources by settings.state.collectAsState()
@@ -58,7 +70,7 @@ fun main() {
 
         Window(
             onCloseRequest = { engine?.release(); engine = null; exitApplication() },
-            state = state, title = "Fitz TV",
+            state = state, title = "Fitz TV", onPreviewKeyEvent = { ctl.onKey(it, act) },
         ) {
             if (sources.sources.isEmpty()) { SourcesScreen(settings); return@Window }
             Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -108,7 +120,7 @@ fun main() {
                 },
                 dispose = ComposeDialog::dispose,
                 update = { it.bounds = java.awt.Rectangle(bounds) },
-            ) { OverlayContent(engine, pad, url.orEmpty(), onFullscreen = { state.placement = if (state.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }) }
+            ) { OverlayContent(engine, pad, url.orEmpty(), ctl, act) }
         }
     }
 }

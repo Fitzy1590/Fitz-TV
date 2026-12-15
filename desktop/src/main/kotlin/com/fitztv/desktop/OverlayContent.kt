@@ -46,6 +46,30 @@ import com.fitztv.player.OverlayState
 import com.fitztv.player.WatchAction
 import com.fitztv.player.WatchMenu
 
+
+/** Key handling shared by the main window and the overlay: after F the main window owns focus, so both must react. */
+class WatchController {
+    val keys = KeyMap.DEFAULT
+    var overlay by mutableStateOf(OverlayState())
+    var lastKey by mutableStateOf("none yet")
+
+    fun onKey(e: androidx.compose.ui.input.key.KeyEvent, act: (WatchAction) -> Unit): Boolean {
+        if (e.type != KeyEventType.KeyDown) return false
+        val t = System.currentTimeMillis()
+        val a = keys.actionFor(java.awt.event.KeyEvent.getKeyText(e.key.nativeKeyCode)) ?: return false
+        lastKey = a.name
+        overlay = overlay.input(t)
+        when (a) {
+            WatchAction.QUICK_MENU -> overlay = overlay.toggle(WatchMenu.POPUP, t)
+            WatchAction.TRAY -> overlay = overlay.toggle(WatchMenu.TRAY, t)
+            // Esc closes one menu and never touches the stream; with no menu open it is left to the window.
+            WatchAction.BACK -> { val (s, closed) = overlay.back(t); overlay = s; if (!closed) { act(a); return false } }
+            else -> act(a) // mute, pause, fullscreen; games and streams are wired in D2
+        }
+        return true
+    }
+}
+
 private val Teal = Color(0xFF00F2FE)
 private val Slate = Color(0xFF0F172A)
 
@@ -54,17 +78,15 @@ private val Slate = Color(0xFF0F172A)
  * focus between the buttons (D-pad or stick), A presses the focused one.
  */
 @Composable
-fun OverlayContent(engine: MpvEngine?, pad: XInputPad, url: String, onFullscreen: () -> Unit) {
+fun OverlayContent(engine: MpvEngine?, pad: XInputPad, url: String, ctl: WatchController, act: (WatchAction) -> Unit) {
     val info by (engine?.info ?: remember { kotlinx.coroutines.flow.MutableStateFlow(MpvInfo()) }).collectAsState()
     val focus = LocalFocusManager.current
     val first = remember { FocusRequester() }
     var press by remember { mutableStateOf<(() -> Unit)?>(null) }
     var lastPad by remember { mutableStateOf("none yet") }
     var presses by remember { mutableStateOf(0) }
-    // Watch keys (windows/SPEC.md §7.3): defaults until Settings › Keyboard persists a map.
-    val keys = remember { KeyMap.DEFAULT }
-    var overlay by remember { mutableStateOf(OverlayState()) }
-    var lastKey by remember { mutableStateOf("none yet") }
+    val overlay = ctl.overlay
+    val lastKey = ctl.lastKey
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(100) } }
 
@@ -85,25 +107,8 @@ fun OverlayContent(engine: MpvEngine?, pad: XInputPad, url: String, onFullscreen
 
     Box(
         Modifier.fillMaxSize()
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(); overlay = overlay.input(System.currentTimeMillis()) } } }
-            .onPreviewKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val t = System.currentTimeMillis()
-                val a = keys.actionFor(java.awt.event.KeyEvent.getKeyText(e.key.nativeKeyCode)) ?: return@onPreviewKeyEvent false
-                lastKey = a.name
-                overlay = overlay.input(t)
-                when (a) {
-                    WatchAction.QUICK_MENU -> overlay = overlay.toggle(WatchMenu.POPUP, t)
-                    WatchAction.TRAY -> overlay = overlay.toggle(WatchMenu.TRAY, t)
-                    // Esc closes one menu and never touches the stream; with no menu open it is left to the window.
-                    WatchAction.BACK -> { val (s, closed) = overlay.back(t); overlay = s; if (!closed) return@onPreviewKeyEvent false }
-                    WatchAction.MUTE -> engine?.setMuted(!info.muted)
-                    WatchAction.PAUSE -> if (info.paused) engine?.resume() else engine?.pause()
-                    WatchAction.FULLSCREEN -> onFullscreen()
-                    else -> {} // games and streams: wired in D2 with the Repository
-                }
-                true
-            },
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(); ctl.overlay = ctl.overlay.input(System.currentTimeMillis()) } } }
+            .onPreviewKeyEvent { e -> ctl.onKey(e, act) },
     ) {
         Column(
             Modifier.align(Alignment.TopStart).padding(16.dp).widthIn(max = 560.dp)
