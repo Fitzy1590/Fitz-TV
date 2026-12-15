@@ -155,6 +155,18 @@ Still in `:core` (Android): ExoEngine, VlcEngine, Recorder, Updater, Alerts, Ref
   Vote 2026-12-15 (mockup B + A): windowed = icon rail + docked Live now list (`L` hides); Theater/fullscreen hides
   the list and `Tab` opens a bottom tray of live games (`1`–`9` jump, Enter watch). Score pill + scores ticker in both.
   Vote 2026-12-15: the app opens in its last state (windowed size/position/monitor or fullscreen); `F` toggles.
+  Owner spec 2026-12-15 (keys, overlay, refresh):
+  - Every shortcut is rebindable in Settings › Keyboard (stored per action; Reset to defaults). Defaults:
+    `Left` / `Right` = previous / next game in the same sport, in schedule order (kick-off time); `Down` = next
+    ranked stream of the current game, `Up` = previous stream; `Tab` or left click = overlay with the guide to pick a
+    game by hand; `M` mute; `F` fullscreen; others (`Space` pause, `1`–`9`, `Backspace` last game) as in the mockups.
+  - Playing a game = complete fullscreen, clean video. Moving the mouse (or any key) shows the minimal overlay
+    (score pill + controls); it fades 1.5 s after the last input. Pointer hides with it.
+  - Refresh: Sports refresh (only the channels matched to sports / the sports categories, plus their guide) and a
+    separate Full refresh (whole playlist + guide). Sports refresh runs automatically on launch.
+    Reuse `:shared` `Repository`: Sports refresh = `refreshChannelList()` + `refreshSchedule()`; Full refresh =
+    `refreshIfStale(force = true)` (channels, guide, replay library). Layout note: the docked list and remembered
+    window state apply while browsing; starting a game goes fullscreen, leaving it restores the previous state.
 - **Fixtures:** day strip, dense rows, Join live / From start; game page with Streams / Box score / Replays tabs.
 - **Motion (5B):** none. Screen, tab and carousel changes are instant cuts.
 
