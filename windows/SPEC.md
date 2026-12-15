@@ -169,3 +169,4 @@ Still in `:core` (Android): ExoEngine, VlcEngine, Recorder, Updater, Alerts, Ref
   **F8** settings, themes, diagnostics export, auto-update from GitHub releases.
 - **D6 Packaging + retire WinUI.** Compose `createDistributable` / MSI with bundled runtime, libmpv, libVLC, OptiScaler;
   carry over Clutch Edge, pre-warm, 0.5 ms timer; delete `windows/` once parity is checked.
+  Vote 2026-12-15: ship as an MSI (Compose `packageMsi`, `targetFormats(TargetFormat.Msi)` already set); needs `upgradeUuid` fixed so new MSIs upgrade in place.
