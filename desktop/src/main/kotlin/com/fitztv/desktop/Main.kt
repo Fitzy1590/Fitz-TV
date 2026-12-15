@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.window.application
@@ -95,7 +96,7 @@ fun main(args: Array<String>) {
                 },
                 dispose = ComposeDialog::dispose,
                 update = { it.bounds = java.awt.Rectangle(bounds) },
-            ) { OverlayContent(engine, pad, url) }
+            ) { OverlayContent(engine, pad, url, onFullscreen = { state.placement = if (state.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }) }
         }
     }
 }
