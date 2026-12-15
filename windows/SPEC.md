@@ -154,6 +154,7 @@ Still in `:core` (Android): ExoEngine, VlcEngine, Recorder, Updater, Alerts, Ref
 - **Watch:** docked channel list (left, collapsible) + video + overlay; `F` / View button = Theater.
   Vote 2026-12-15 (mockup B + A): windowed = icon rail + docked Live now list (`L` hides); Theater/fullscreen hides
   the list and `Tab` opens a bottom tray of live games (`1`–`9` jump, Enter watch). Score pill + scores ticker in both.
+  Vote 2026-12-15: the app opens in its last state (windowed size/position/monitor or fullscreen); `F` toggles.
 - **Fixtures:** day strip, dense rows, Join live / From start; game page with Streams / Box score / Replays tabs.
 - **Motion (5B):** none. Screen, tab and carousel changes are instant cuts.
 
