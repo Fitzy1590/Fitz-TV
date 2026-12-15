@@ -24,6 +24,9 @@ import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.runtime.collectAsState
+import com.fitztv.data.Repository
+import com.fitztv.data.SettingsStore
 import com.fitztv.player.EngineCallback
 import com.fitztv.player.ErrorKind
 import com.sun.jna.Native
@@ -31,20 +34,14 @@ import kotlinx.coroutines.delay
 import java.awt.Canvas
 import java.io.File
 
-private const val DEFAULT_URL = "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8"
-
-/** Stream for the spike: first argument, then FITZ_SPIKE_URL, then %LOCALAPPDATA%\FitzTV\spike-url.txt, then a public test stream. */
-private fun spikeUrl(args: Array<String>): String =
-    args.firstOrNull() ?: System.getenv("FITZ_SPIKE_URL")
-        ?: System.getenv("LOCALAPPDATA")?.let { File(it, "FitzTV/spike-url.txt") }?.takeIf { it.isFile }?.readText()?.trim()?.ifBlank { null }
-        ?: DEFAULT_URL
-
 /** D1 spike (windows/SPEC.md section 7.4): one window, mpv in a native child, an owned see-through overlay, XInput. */
-fun main(args: Array<String>) {
+fun main() {
     // Compose's default Direct3D 12 renderer crashed in skiko-windows-x64.dll (makeDirectXSurface) on an AMD Ryzen AI MAX+ 395 /
     // Radeon 8060S at startup. The UI is light, so default to Skiko's software renderer; override with SKIKO_RENDER_API=OPENGL.
     if (System.getProperty("skiko.renderApi") == null && System.getenv("SKIKO_RENDER_API") == null) System.setProperty("skiko.renderApi", "SOFTWARE_FAST")
-    val url = spikeUrl(args)
+    val platform = DesktopPlatform()
+    val settings = SettingsStore(platform)
+    val repo = Repository(platform, settings)
     val pad = XInputPad().also { it.start() }
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 720.dp), position = WindowPosition.Aligned(Alignment.Center))
@@ -53,19 +50,28 @@ fun main(args: Array<String>) {
         val canvas = remember { Canvas().apply { background = java.awt.Color.BLACK } }
         var bounds by remember { mutableStateOf(java.awt.Rectangle(0, 0, 640, 360)) }
         var windowVisible by remember { mutableStateOf(true) }
+        // The app plays only what the user adds: nothing until a source exists, then the first channel found (D2 replaces this with the guide).
+        val sources by settings.state.collectAsState()
+        val channels by repo.channels.collectAsState()
+        val url = channels.firstOrNull { !it.vod }?.streamUrl
+        LaunchedEffect(sources.sources) { if (sources.sources.isNotEmpty()) runCatching { repo.refreshChannelList() } }
 
         Window(
             onCloseRequest = { engine?.release(); engine = null; exitApplication() },
-            state = state, title = "Fitz TV (D1 spike)",
+            state = state, title = "Fitz TV",
         ) {
+            if (sources.sources.isEmpty()) { SourcesScreen(settings); return@Window }
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 SwingPanel(factory = { canvas }, modifier = Modifier.fillMaxSize())
+                if (url == null) Text("Loading channels…", color = Color.White, modifier = Modifier.align(Alignment.Center))
                 failure?.let { Text(it, color = Color(0xFFF59E0B), modifier = Modifier.align(Alignment.Center).padding(32.dp)) }
             }
 
-            // Start mpv once the Canvas has a native window, and keep the overlay glued to the video area.
-            LaunchedEffect(Unit) {
+            // Start mpv once the Canvas has a native window and a channel is known; later channels reuse the engine.
+            LaunchedEffect(url) {
+                if (url == null) return@LaunchedEffect
                 while (!canvas.isDisplayable) delay(50)
+                engine?.let { it.play(url); return@LaunchedEffect }
                 val hwnd = Native.getComponentID(canvas)
                 engine = try {
                     MpvEngine(hwnd, object : EngineCallback {
@@ -75,6 +81,9 @@ fun main(args: Array<String>) {
                         override fun onVideoInfo(width: Int, height: Int, fps: Float, decoder: String?) {}
                     }, System.getenv("LOCALAPPDATA")?.let { File(it, "FitzTV/mpv.log") }).also { it.play(url) }
                 } catch (t: Throwable) { failure = t.message ?: t.toString(); null }
+            }
+            // Keep the overlay glued to the video area.
+            LaunchedEffect(Unit) {
                 while (true) {
                     if (canvas.isShowing) {
                         val p = canvas.locationOnScreen
@@ -90,7 +99,7 @@ fun main(args: Array<String>) {
             // taskbar entry, minimises with it and stays above it. To the user it is part of the one window.
             val owner = window
             DialogWindow(
-                visible = windowVisible,
+                visible = windowVisible && url != null,
                 create = {
                     ComposeDialog(owner, java.awt.Dialog.ModalityType.MODELESS).apply {
                         isUndecorated = true; isTransparent = true; isResizable = false
@@ -99,7 +108,7 @@ fun main(args: Array<String>) {
                 },
                 dispose = ComposeDialog::dispose,
                 update = { it.bounds = java.awt.Rectangle(bounds) },
-            ) { OverlayContent(engine, pad, url, onFullscreen = { state.placement = if (state.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }) }
+            ) { OverlayContent(engine, pad, url.orEmpty(), onFullscreen = { state.placement = if (state.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen }) }
         }
     }
 }
