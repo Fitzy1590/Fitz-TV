@@ -29,6 +29,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.nativeKeyCode
@@ -52,10 +53,13 @@ class WatchController {
     val keys = KeyMap.DEFAULT
     var overlay by mutableStateOf(OverlayState())
     var lastKey by mutableStateOf("none yet")
+    /** D1 diagnostics (hwdec, vo, fps): hidden unless F3 is pressed. */
+    var diag by mutableStateOf(false)
 
     fun onKey(e: androidx.compose.ui.input.key.KeyEvent, act: (WatchAction) -> Unit): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
         val t = System.currentTimeMillis()
+        if (java.awt.event.KeyEvent.getKeyText(e.key.nativeKeyCode) == "F3") { diag = !diag; return true }
         val a = keys.actionFor(java.awt.event.KeyEvent.getKeyText(e.key.nativeKeyCode)) ?: return false
         lastKey = a.name
         overlay = overlay.input(t)
@@ -110,7 +114,7 @@ fun OverlayContent(engine: MpvEngine?, pad: XInputPad, url: String, ctl: WatchCo
             .pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(); ctl.overlay = ctl.overlay.input(System.currentTimeMillis()) } } }
             .onPreviewKeyEvent { e -> ctl.onKey(e, act) },
     ) {
-        Column(
+        if (ctl.diag) Column(
             Modifier.align(Alignment.TopStart).padding(16.dp).widthIn(max = 560.dp)
                 .background(Slate.copy(alpha = 0.78f), RoundedCornerShape(8.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -142,7 +146,7 @@ fun OverlayContent(engine: MpvEngine?, pad: XInputPad, url: String, ctl: WatchCo
             }
         }
         Row(
-            Modifier.align(Alignment.BottomCenter).padding(24.dp)
+            Modifier.align(Alignment.BottomCenter).alpha(if (overlay.hudVisible(now) || overlay.menus.isNotEmpty()) 1f else 0f).padding(24.dp)
                 .background(Slate.copy(alpha = 0.78f), RoundedCornerShape(12.dp)).padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
