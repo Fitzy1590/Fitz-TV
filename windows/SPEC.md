@@ -152,6 +152,25 @@ Still in `:core` (Android): ExoEngine, VlcEngine, Recorder, Updater, Alerts, Ref
   border or 1.03× scale on every control.
 - **Home:** hero, featured trio, Live now, matchup posters, league logos (as Android).
 - **Watch:** docked channel list (left, collapsible) + video + overlay; `F` / View button = Theater.
+  Vote 2026-12-15 (mockup B + A): windowed = icon rail + docked Live now list (`L` hides); Theater/fullscreen hides
+  the list and `Tab` opens a bottom tray of live games (`1`–`9` jump, Enter watch). Score pill + scores ticker in both.
+  Vote 2026-12-15: the app opens in its last state (windowed size/position/monitor or fullscreen); `F` toggles.
+  Owner spec 2026-12-15 (keys, overlay, refresh):
+  - Every shortcut is rebindable in Settings › Keyboard (stored per action; Reset to defaults). Defaults:
+    `Left` / `Right` = previous / next game in the same sport, in schedule order (kick-off time); `Down` = next
+    ranked stream of the current game, `Up` = previous stream; `Tab` or left click = overlay with the guide to pick a
+    game by hand; `M` mute; `F` fullscreen; others (`Space` pause, `1`–`9`, `Backspace` last game) as in the mockups.
+  - Vote 2026-12-15 (mockups A + C): both overlays exist in fullscreen. `G` (default, rebindable) = quick popup: the
+    docked Live now menu as a small overlay on the video (swap / switch game, `Enter` watch). `Tab` or left click =
+    full bottom tray with the guide. `Esc` closes the top-most menu and returns to the previous one (tray -> popup ->
+    clean video); the stream keeps playing the whole time. `Esc` never stops playback or leaves fullscreen when a menu is open.
+  - Playing a game = complete fullscreen, clean video. Moving the mouse (or any key) shows the minimal overlay
+    (score pill + controls); it fades 1.5 s after the last input. Pointer hides with it.
+  - Refresh: Sports refresh (only the channels matched to sports / the sports categories, plus their guide) and a
+    separate Full refresh (whole playlist + guide). Sports refresh runs automatically on launch.
+    Reuse `:shared` `Repository`: Sports refresh = `refreshChannelList()` + `refreshSchedule()`; Full refresh =
+    `refreshIfStale(force = true)` (channels, guide, replay library). Layout note: the docked list and remembered
+    window state apply while browsing; starting a game goes fullscreen, leaving it restores the previous state.
 - **Fixtures:** day strip, dense rows, Join live / From start; game page with Streams / Box score / Replays tabs.
 - **Motion (5B):** none. Screen, tab and carousel changes are instant cuts.
 
@@ -166,3 +185,4 @@ Still in `:core` (Android): ExoEngine, VlcEngine, Recorder, Updater, Alerts, Ref
   **F8** settings, themes, diagnostics export, auto-update from GitHub releases.
 - **D6 Packaging + retire WinUI.** Compose `createDistributable` / MSI with bundled runtime, libmpv, libVLC, OptiScaler;
   carry over Clutch Edge, pre-warm, 0.5 ms timer; delete `windows/` once parity is checked.
+  Vote 2026-12-15: ship as an MSI (Compose `packageMsi`, `targetFormats(TargetFormat.Msi)` already set); needs `upgradeUuid` fixed so new MSIs upgrade in place.
