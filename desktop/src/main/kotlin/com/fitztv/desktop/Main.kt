@@ -41,6 +41,9 @@ private fun spikeUrl(args: Array<String>): String =
 
 /** D1 spike (windows/SPEC.md section 7.4): one window, mpv in a native child, an owned see-through overlay, XInput. */
 fun main(args: Array<String>) {
+    // Compose's default Direct3D 12 renderer crashed in skiko-windows-x64.dll (makeDirectXSurface) on an AMD Ryzen AI MAX+ 395 /
+    // Radeon 8060S at startup. The UI is light, so default to Skiko's software renderer; override with SKIKO_RENDER_API=OPENGL.
+    if (System.getProperty("skiko.renderApi") == null && System.getenv("SKIKO_RENDER_API") == null) System.setProperty("skiko.renderApi", "SOFTWARE_FAST")
     val url = spikeUrl(args)
     val pad = XInputPad().also { it.start() }
     application {
