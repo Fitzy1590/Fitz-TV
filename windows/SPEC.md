@@ -160,6 +160,10 @@ Still in `:core` (Android): ExoEngine, VlcEngine, Recorder, Updater, Alerts, Ref
     `Left` / `Right` = previous / next game in the same sport, in schedule order (kick-off time); `Down` = next
     ranked stream of the current game, `Up` = previous stream; `Tab` or left click = overlay with the guide to pick a
     game by hand; `M` mute; `F` fullscreen; others (`Space` pause, `1`–`9`, `Backspace` last game) as in the mockups.
+  - Vote 2026-12-15 (mockups A + C): both overlays exist in fullscreen. `G` (default, rebindable) = quick popup: the
+    docked Live now menu as a small overlay on the video (swap / switch game, `Enter` watch). `Tab` or left click =
+    full bottom tray with the guide. `Esc` closes the top-most menu and returns to the previous one (tray -> popup ->
+    clean video); the stream keeps playing the whole time. `Esc` never stops playback or leaves fullscreen when a menu is open.
   - Playing a game = complete fullscreen, clean video. Moving the mouse (or any key) shows the minimal overlay
     (score pill + controls); it fades 1.5 s after the last input. Pointer hides with it.
   - Refresh: Sports refresh (only the channels matched to sports / the sports categories, plus their guide) and a
