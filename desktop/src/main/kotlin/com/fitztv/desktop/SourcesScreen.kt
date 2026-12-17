@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -66,7 +67,7 @@ fun SourcesScreen(settings: SettingsStore) {
     fun fail(m: String) { message = m; isError = true; busy = false }
 
     Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 560.dp).padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.widthIn(max = 560.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("FITZ TV", color = Accent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Text(if (s.sources.isEmpty()) "Add your IPTV provider to start watching." else "Your sources", color = Text0, fontSize = 18.sp)
 
