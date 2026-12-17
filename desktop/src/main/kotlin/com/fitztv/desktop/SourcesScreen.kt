@@ -45,7 +45,6 @@ import java.util.UUID
 private val Bg = Color(0xFF070B0F)
 private val Surface = Color(0xFF0F161D)
 private val Accent = Color(0xFF00E5C3)
-private val Dim = Color(0xFFA0B3B6)
 private val Text0 = Color(0xFFE6F4F4)
 private val Bad = Color(0xFFE5484D)
 
