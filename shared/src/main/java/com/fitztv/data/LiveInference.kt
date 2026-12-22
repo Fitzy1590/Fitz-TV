@@ -18,7 +18,7 @@ object LiveInference {
     private val M = TimeUnit.MINUTES.toMillis(1)
 
     /** Latest a game can plausibly still be live: typical length plus 3 h (delays, extra time, rain). */
-    fun liveUntil(g: Game): Long = g.startUtcMillis + typicalLength(g) + 3 * H
+    fun liveUntil(g: Game): Long = maxOf(g.startUtcMillis + typicalLength(g) + 3 * H, g.endUtcMillis)
 
     private fun typicalLength(g: Game): Long {
         val t = (g.title + " " + g.league).lowercase()
@@ -71,6 +71,8 @@ object LiveInference {
         val ls = if (epg.isEmpty()) emptyList() else listings(channels, epg, now)
         val fixed = games.map { g -> if (g.id.startsWith("tsdb:") && g.state != "post") infer(g, ls, now) else overdue(g, now) }
             .filterNot { it.id.startsWith("epg:") }
+            // A tour that drops off ESPN's score panel is never refreshed again, so its last "in" would stick.
+            .map { if (it.sport == Sport.CRICKET && it.state == "in" && now >= liveUntil(it)) it.copy(state = "post", statusText = "Ended") else it }
         return (fixed + fromGuide(fixed, ls, now)).sortedBy { it.startUtcMillis }
     }
 

@@ -66,6 +66,7 @@ data class Game(
     val homeScore: String? = null,
     val awayScore: String? = null,
     val startUtcMillis: Long,
+    val endUtcMillis: Long = 0L,
     /** "pre", "in" or "post". */
     val state: String,
     val statusText: String,
