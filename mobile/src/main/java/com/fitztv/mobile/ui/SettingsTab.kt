@@ -172,7 +172,7 @@ fun SettingsTab(app: FitzApp, onEditFavs: () -> Unit) {
             Row2(
                 "Priority categories",
                 if (s.priorityGroups.isEmpty()) "None — streams rank by match, resolution and language"
-                else "${s.priorityGroups.size} starred · their streams are tried first",
+                else "${s.priorityGroups.size} starred · first among equal-quality streams",
                 "Edit",
             ) { editPriority = true }
         }
@@ -475,7 +475,7 @@ private fun PriorityGroupsSheet(app: com.fitztv.FitzApp, onDone: () -> Unit) {
         title = { Text("Priority categories") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Streams from starred categories are tried first for a game (SD streams still go last). ${settings.priorityGroups.size} starred.", color = Neon.TextDim, fontSize = 13.sp)
+                Text("Highest quality plays first. Starred categories win ties between equal-quality streams. ${settings.priorityGroups.size} starred.", color = Neon.TextDim, fontSize = 13.sp)
                 Field("Filter categories", query) { query = it }
                 androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(list.size) { i ->

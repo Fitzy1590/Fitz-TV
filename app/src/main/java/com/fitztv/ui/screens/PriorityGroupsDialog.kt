@@ -43,7 +43,7 @@ import com.fitztv.ui.theme.Neon
 import androidx.compose.material3.Text as M3Text
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-/** Star the provider categories whose streams should be tried first. */
+/** Star the provider categories to prefer among streams of equal quality. */
 @Composable
 fun PriorityGroupsDialog(app: FitzApp, onDone: () -> Unit) {
     val settings by app.settings.state.collectAsStateWithLifecycle()
@@ -63,7 +63,7 @@ fun PriorityGroupsDialog(app: FitzApp, onDone: () -> Unit) {
         ) {
             Text("Priority categories", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Neon.Text)
             Text(
-                "Streams from starred categories are tried first for a game (SD streams still go last). " +
+                "Highest quality plays first. Starred categories win ties between equal-quality streams. " +
                     "${settings.priorityGroups.size} starred.",
                 color = Neon.TextDim, fontSize = 13.sp,
             )

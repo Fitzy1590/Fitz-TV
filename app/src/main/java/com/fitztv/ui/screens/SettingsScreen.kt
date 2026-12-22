@@ -183,7 +183,7 @@ fun SettingsScreen(app: FitzApp) {
             SettingRow(
                 "Priority categories",
                 if (s.priorityGroups.isEmpty()) "None — streams rank by match, resolution and language"
-                else "${s.priorityGroups.size} starred · their streams are tried first: " + s.priorityGroups.take(3).joinToString(", ") + if (s.priorityGroups.size > 3) "…" else "",
+                else "${s.priorityGroups.size} starred · first among equal-quality streams: " + s.priorityGroups.take(3).joinToString(", ") + if (s.priorityGroups.size > 3) "…" else "",
                 action = "Edit",
             ) { editPriority = true }
         }

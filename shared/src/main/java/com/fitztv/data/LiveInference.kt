@@ -69,7 +69,7 @@ object LiveInference {
 
     fun apply(games: List<Game>, channels: List<Channel>, epg: Map<String, List<EpgProgram>>, now: Long): List<Game> {
         val ls = if (epg.isEmpty()) emptyList() else listings(channels, epg, now)
-        val fixed = games.map { g -> if (g.id.startsWith("tsdb:") && g.state != "post") infer(g, ls, now) else g }
+        val fixed = games.map { g -> if (g.id.startsWith("tsdb:") && g.state != "post") infer(g, ls, now) else overdue(g, now) }
             .filterNot { it.id.startsWith("epg:") }
             // A tour that drops off ESPN's score panel is never refreshed again, so its last "in" would stick.
             .map { if (it.sport == Sport.CRICKET && it.state == "in" && now >= liveUntil(it)) it.copy(state = "post", statusText = "Ended") else it }
@@ -95,6 +95,14 @@ object LiveInference {
             else -> g.copy(startUtcMillis = start)
         }
     }
+
+    private val offWords = Regex("""postpone|cancel|delay|suspend|tbd""", RegexOption.IGNORE_CASE)
+
+    /** A team game the feed still calls upcoming 5+ minutes after kick-off has started: show it live. */
+    private fun overdue(g: Game, now: Long): Game =
+        if (g.state != "pre" || g.home.isBlank() || g.sport == Sport.TENNIS || g.sport == Sport.FIGHT || offWords.containsMatchIn(g.statusText) ||
+            now - g.startUtcMillis !in 5 * M..typicalLength(g)) g
+        else g.copy(state = "in", statusText = "In progress")
 
     /** No guide listing: live from the start for a typical game length, then ended. */
     private fun timeOnly(g: Game, now: Long): Game = when {
