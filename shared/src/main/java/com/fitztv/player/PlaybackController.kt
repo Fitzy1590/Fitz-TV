@@ -105,6 +105,9 @@ class PlaybackController(
     private var bufferingSince = 0L
     private var playingSince = 0L
     private var lastPos = -1L
+    /** Since when the picture has been completely black (0 = it isn't), and switches made for that. */
+    private var blackSince = 0L
+    private var blackSwitches = 0
     private var lastPosChange = 0L
     private val stalls = ArrayDeque<Long>()
     private var retries = 0
@@ -123,6 +126,7 @@ class PlaybackController(
         this.candidates = candidates
         vlcFallbackUsed = false
         autoUpgrades = 0
+        blackSwitches = 0
         upgradeCheckedFor = null
         upgradeAfterMs = 90_000L
         start(channel, preferVlc = settings.value.engine == Engine.VLC)
@@ -188,6 +192,7 @@ class PlaybackController(
         watchedChannel = channel
         hintRecorded = false
         frameSeen = false
+        blackSince = 0
         retryJob?.cancel()
         upgradeJob?.cancel(); upgradeJob = null
         playing = channel
@@ -640,6 +645,19 @@ class PlaybackController(
                     watchedMs += 1_000
                     if (watchedMs >= 60_000) flushWatch()
                 }
+                // A stream that draws nothing but black for 10 s: next one. At most 3 times per selection,
+                // so a device that can't read its video surface doesn't work through the whole list.
+                if (playingSince > 0 && frameSeen && mode == PlayMode.LIVE && blackSwitches < 3) {
+                    val sampled = playing
+                    e.sampleBlack { black ->
+                        if (engine === e && playing === sampled) blackSince = if (!black) 0L else if (blackSince == 0L) System.currentTimeMillis() else blackSince
+                    }
+                    if (blackSince > 0 && now - blackSince >= 10_000) {
+                        blackSince = 0
+                        blackSwitches++
+                        if (failover("Black screen")) continue
+                    }
+                } else blackSince = 0
                 if (playingSince > 0) {
                     val pos = e.positionMs()
                     if (pos != lastPos) { lastPos = pos; lastPosChange = now }
