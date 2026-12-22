@@ -37,7 +37,7 @@ import com.fitztv.data.Http
 @OptIn(UnstableApi::class)
 class ExoEngine(
     context: Context,
-    settings: AppSettings,
+    private val settings: AppSettings,
     private val cb: EngineCallback,
     /** Multiview tile: smaller buffer, no audio focus (several players at once), no display-mode changes. */
     private val multiview: Boolean = false,
@@ -306,6 +306,11 @@ class ExoEngine(
     override fun restoreQuality() {
         maxBitrateCap = Int.MAX_VALUE
         trackSelector.parameters = trackSelector.buildUponParameters().setMaxVideoBitrate(Int.MAX_VALUE).build()
+    }
+
+    // Tunnelled video bypasses the surface, which would always read as black.
+    override fun sampleBlack(result: (Boolean) -> Unit) {
+        if (!settings.tunneling || multiview) super.sampleBlack(result)
     }
 
     override fun release() {

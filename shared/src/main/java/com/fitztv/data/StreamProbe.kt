@@ -2,8 +2,6 @@ package com.fitztv.data
 
 import com.fitztv.platform.Platform
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -187,16 +185,15 @@ class StreamProbe(platform: Platform) {
     }.getOrDefault(false)
 
     /**
-     * Of the first few replacement streams, the first one that actually sends data (checked at
+     * Of the first few replacement streams, the highest-ranked one that actually sends data (checked at
      * the same time, for at most 3 s). Null if none answers: the caller then takes the next in order.
      */
     suspend fun firstAlive(candidates: List<Channel>, ua: String): Channel? = withContext(Dispatchers.IO) {
         if (candidates.isEmpty()) return@withContext null
         val calls = mutableListOf<okhttp3.Call>()
-        val winner = CompletableDeferred<Channel?>()
-        val jobs = candidates.map { c -> launch { if (alive(c, ua, calls)) winner.complete(c) } }
-        launch { jobs.forEach { it.join() }; winner.complete(null) }
-        val w = withTimeoutOrNull(3_500) { winner.await() }
+        val jobs = candidates.map { c -> async { alive(c, ua, calls) } }
+        // In ranking order: a faster, lower-quality stream never jumps ahead of a better one that answers.
+        val w = withTimeoutOrNull(3_500) { candidates.indices.firstOrNull { jobs[it].await() }?.let(candidates::get) }
         synchronized(calls) { calls.forEach { runCatching { it.cancel() } } }
         jobs.forEach { it.cancel() }
         w

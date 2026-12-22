@@ -545,7 +545,7 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         // else are dropped rather than listed.
         val kept = scored.filterNot { (c, sc) -> m.isPlaceholder(c.name) || (sc < 60 && verdicts[c.id] == GameMatcher.Verdict.CONTRADICTED) }
         val catLevel = runCatching { hints.categoryLevels(game, kept.map { it.first }) }.getOrDefault(emptyMap())
-        return kept.sortedWith(streamOrder({ verdicts[it.id] ?: GameMatcher.Verdict.UNKNOWN }, { hintRank[it.id] ?: 0 }, { catLevel[it.id] ?: 0 }, categoryTier(kept, verdicts), { peaks.troubled(it) })).map { it.first }
+        return kept.sortedWith(streamOrder({ verdicts[it.id] ?: GameMatcher.Verdict.UNKNOWN }, { hintRank[it.id] ?: 0 }, { catLevel[it.id] ?: 0 }, { peaks.troubled(it) })).map { it.first }
     }
 
     /** Channels to offer when nothing matches a game: likely ones (by what's on now) first. */
@@ -557,47 +557,16 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         runCatching { matcher.verdict(c, game, System.currentTimeMillis()) }.getOrDefault(GameMatcher.Verdict.UNKNOWN)
 
     /**
-     * Stream ranking, best first:
-     *  1. streams that failed in the last 10 minutes go last; then ones whose name or TV guide
-     *     shows they're on something else right now
-     *  2. match confidence: confirmed this game (names both teams / guide), then likely, then weak —
-     *     a 4K or favourite-category channel that may be showing something else never beats a confirmed one
-     *  3. SD (under 720p) always below every HD stream
-     *  4. (tier, applied before 3) favourite categories, then the next best 4K, then the rest
-     *  5. English commentary, then unknown language, then other languages
-     *  5. resolution class: 4K, then 1080p, then 720p
-     *  6. measured on this device beats a guess from the channel name
-     *  7. smooth motion (50/60 fps), reliability here, codec-weighted bitrate
+     * Stream ranking, best first: not failed in the last 10 minutes, then not showing something else,
+     * then match confidence, then resolution (4K, 1080p, 720p / unknown, SD) and 50/60 fps.
+     * Favourite categories, language and history only order streams of equal quality.
      */
     fun isPriority(c: Channel) = PriorityGroups.matches(c, settings.value.priorityGroups)
-
-    /**
-     * Ranking tiers: 0 = your favourite (priority) categories, plus any stream from elsewhere that is
-     * measured 1080p or better and sharper than the best usable favourite stream (so a 720p / unmeasured
-     * favourite never beats a clearly sharper one); 1 = the next best 4K from elsewhere; 2 = the rest.
-     * Inside a tier: resolution, frame rate, etc.
-     */
-    private fun categoryTier(kept: List<Pair<Channel, Int>>, verdicts: Map<String, GameMatcher.Verdict>): (Channel) -> Int {
-        fun usable(c: Channel) = !probe.recentlyFailed(c) && verdicts[c.id] != GameMatcher.Verdict.CONTRADICTED
-        val inside = kept.filter { isPriority(it.first) && usable(it.first) }
-        // Compare against favourites that are as certain to be this game as possible.
-        val sure = inside.filter { GameMatcher.matchTier(it.second, verdicts[it.first.id] ?: GameMatcher.Verdict.UNKNOWN) == 0 }
-        val bestInside = (sure.ifEmpty { inside }).maxOfOrNull { probe.rank(it.first) } ?: -1
-        return { c ->
-            when {
-                isPriority(c) -> 0
-                usable(c) && probe.isMeasured(c) && probe.rank(c) >= 4 && probe.rank(c) > bestInside -> 0
-                probe.resClass(c) == 3 -> 1
-                else -> 2
-            }
-        }
-    }
 
     fun streamOrder(
         verdict: (Channel) -> GameMatcher.Verdict = { GameMatcher.Verdict.UNKNOWN },
         hint: (Channel) -> Int = { 0 },
         category: (Channel) -> Int = { 0 },
-        tier: (Channel) -> Int = { 0 },
         peakTrouble: (Channel) -> Boolean = { false },
     ): Comparator<Pair<Channel, Int>> =
         compareBy<Pair<Channel, Int>> { probe.recentlyFailed(it.first) }
@@ -605,12 +574,6 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
             .thenBy { verdict(it.first) == GameMatcher.Verdict.CONTRADICTED }
             // Match confidence first: confirmed this game, then likely, then weak guesses.
             .thenBy { GameMatcher.matchTier(it.second, verdict(it.first)) }
-            // Then favourite categories, then the best 4K from elsewhere, then the rest.
-            .thenBy { tier(it.first) }
-            // SD (under 720p) below every HD stream, whatever its category.
-            .thenBy { if (probe.rank(it.first) < 2) 1 else 0 }
-            // The stream that played well for this league / these teams before comes first (HD or better).
-            .thenByDescending { if (hint(it.first) > 0 && probe.rank(it.first) >= 2) 1 else 0 }
             // Highest resolution first: 4K, 1080p, then 720p / unknown, then SD.
             .thenByDescending { probe.rank(it.first) }
             // Within a resolution: categories that stall at this time of the week go after steadier ones.

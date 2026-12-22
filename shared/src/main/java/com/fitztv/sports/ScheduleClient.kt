@@ -165,6 +165,8 @@ object ScheduleClient {
             homeScore = score(homeC)?.takeIf { twoSided },
             awayScore = score(awayC)?.takeIf { twoSided },
             startUtcMillis = start,
+            // Cricket only: a Test stays live for days, so its scheduled end matters.
+            endUtcMillis = e.s("endDate")?.takeIf { cricket }?.let { runCatching { parseInstant(it) }.getOrNull() } ?: 0L,
             state = status?.s("state") ?: "pre",
             statusText = listOfNotNull(status?.s("shortDetail"), cricketDetail?.takeIf { status?.s("state") == "in" }).joinToString(" · "),
             venue = comp?.get("venue").obj?.s("fullName"),

@@ -39,6 +39,8 @@ interface PlaybackEngine {
     /** Re-open the current stream at the live edge. */
     fun reconnect()
     fun positionMs(): Long
+    /** Looks at the picture on screen and reports whether it is completely black. Never calls back if it can't tell. */
+    fun sampleBlack(result: (Boolean) -> Unit) {}
     /** Step down one adaptive rung. Returns false when the stream has nothing lower. */
     fun lowerQuality(): Boolean
     fun restoreQuality()

@@ -63,7 +63,7 @@ class PlaybackController(
 
     /**
      * Thumbs-up prefers the playing channel's CATEGORY (e.g. "AU| ESPN"), not the channel itself:
-     * the next game ranks that category's best-quality streams first, wherever the game is shown.
+     * the next game puts that category first among streams of equal quality.
      * Pressing again removes it. Returns a message.
      */
     fun toggleUpvote(): String {
@@ -71,7 +71,7 @@ class PlaybackController(
         if (ch.group.isBlank()) return "This channel has no category"
         val on = PriorityGroups.isOn(ch.group, settings.value.priorityGroups)
         settings.update { it.copy(priorityGroups = PriorityGroups.toggle(ch.group, it.priorityGroups)) }
-        return if (on) "Removed ${ch.group} from priority categories" else "Priority category: ${ch.group} ranks first, best quality within it"
+        return if (on) "Removed ${ch.group} from priority categories" else "Priority category: ${ch.group} wins ties between equal-quality streams"
     }
 
     private var handleAudioFocus = true
@@ -105,6 +105,9 @@ class PlaybackController(
     private var bufferingSince = 0L
     private var playingSince = 0L
     private var lastPos = -1L
+    /** Since when the picture has been completely black (0 = it isn't), and switches made for that. */
+    private var blackSince = 0L
+    private var blackSwitches = 0
     private var lastPosChange = 0L
     private val stalls = ArrayDeque<Long>()
     private var retries = 0
@@ -123,6 +126,7 @@ class PlaybackController(
         this.candidates = candidates
         vlcFallbackUsed = false
         autoUpgrades = 0
+        blackSwitches = 0
         upgradeCheckedFor = null
         upgradeAfterMs = 90_000L
         start(channel, preferVlc = settings.value.engine == Engine.VLC)
@@ -188,6 +192,7 @@ class PlaybackController(
         watchedChannel = channel
         hintRecorded = false
         frameSeen = false
+        blackSince = 0
         retryJob?.cancel()
         upgradeJob?.cancel(); upgradeJob = null
         playing = channel
@@ -607,6 +612,19 @@ class PlaybackController(
                 delay(1_000)
                 val e = engine ?: continue
                 val now = System.currentTimeMillis()
+                // Black screen: no picture at all 10 s after starting (buffering, erroring or blank) – next stream.
+                if (!frameSeen && mode == PlayMode.LIVE && !_state.value.paused && now - streamStartedAt > 10_000 && !providerBusyLately()) {
+                    frameSeen = true   // one decision per stream
+                    val back = upgradedFrom
+                    val cur = playing
+                    upgradedFrom = null
+                    if (back != null && cur != null && back.id != cur.id && !repo.probe.recentlyFailed(back)) {
+                        repo.probe.markFailed(cur)
+                        start(back, e.isVlc)
+                        _state.update { it.copy(message = "Sharper stream showed no picture – back to ${back.label}") }
+                    } else if (!failover("No picture")) e.reconnect()
+                    continue
+                }
                 if (bufferingSince > 0 && now - bufferingSince > (if (is4k()) 7_000 else 10_000) && retryJob?.isActive != true) {
                     // Stuck buffering: reconnect at the live edge, stepping down if it keeps happening.
                     bufferingSince = now
@@ -627,19 +645,19 @@ class PlaybackController(
                     watchedMs += 1_000
                     if (watchedMs >= 60_000) flushWatch()
                 }
-                // Playing but nothing on screen (an empty event slot, audio-only feed): move on.
-                if (playingSince > 0 && !frameSeen && mode == PlayMode.LIVE && now - playingSince > (if (is4k()) 10_000 else 20_000)) {
-                    frameSeen = true   // one decision per stream
-                    val back = upgradedFrom
-                    val cur = playing
-                    upgradedFrom = null
-                    if (back != null && cur != null && back.id != cur.id && !repo.probe.recentlyFailed(back)) {
-                        repo.probe.markFailed(cur)
-                        start(back, e.isVlc)
-                        _state.update { it.copy(message = "Sharper stream showed no picture – back to ${back.label}") }
-                    } else if (!failover("No picture")) e.reconnect()
-                    continue
-                }
+                // A stream that draws nothing but black for 10 s: next one. At most 3 times per selection,
+                // so a device that can't read its video surface doesn't work through the whole list.
+                if (playingSince > 0 && frameSeen && mode == PlayMode.LIVE && blackSwitches < 3) {
+                    val sampled = playing
+                    e.sampleBlack { black ->
+                        if (engine === e && playing === sampled) blackSince = if (!black) 0L else if (blackSince == 0L) System.currentTimeMillis() else blackSince
+                    }
+                    if (blackSince > 0 && now - blackSince >= 10_000) {
+                        blackSince = 0
+                        blackSwitches++
+                        if (failover("Black screen")) continue
+                    }
+                } else blackSince = 0
                 if (playingSince > 0) {
                     val pos = e.positionMs()
                     if (pos != lastPos) { lastPos = pos; lastPosChange = now }

@@ -19,7 +19,7 @@ Status key: `[x]` done and verified in CI · `[~]` done, needs device verificati
 - [x] Media3 ExoPlayer: hardware decoders first, async queueing, OkHttp, tuned load control (`ExoEngine`)
 - [x] VLC fallback engine (`VlcEngine`); Auto engine switching
 - [x] `PlaybackController`: watchdog, step-down, failover through ranked streams, HLS↔TS swap
-- [x] Stream ranking: SD last, priority categories, language, resolution, fps, measured quality
+- [x] Stream ranking: match confidence, resolution, 50/60 fps, then priority categories, language, history
 - [~] Seamless upgrade to a sharper stream; channel memory (`ChannelHints`); tunnelled playback (experimental)
   - Verify: `./gradlew assembleRelease` passes; on the Shield, "Stream n/N" plus the resolution pill
     match the source; a failover happens within 10 s of a dead stream.

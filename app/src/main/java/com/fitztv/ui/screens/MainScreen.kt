@@ -85,9 +85,9 @@ fun MainScreen(app: FitzApp) {
     LaunchedEffect(section) {
         // Keep live scores fresh only while the user is looking at them.
         while (section == Section.HOME || section == Section.GUIDE) {
-            delay(30_000)
             repo.refreshLiveScores()
             scope.launch { repo.refreshChannelListIfStale() }
+            delay(30_000)
         }
     }
 
