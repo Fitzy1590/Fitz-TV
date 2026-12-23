@@ -111,7 +111,7 @@ fun FixturesTab(
                     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         list.firstNotNullOfOrNull { it.leagueLogo }?.let { AsyncImage(it, null, Modifier.size(24.dp), contentScale = ContentScale.Fit); Spacer(Modifier.width(10.dp)) }
                         Text(league, color = Neon.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        if (Leagues.byName(league)?.espnPath != null) Text("Ladder ›", color = Neon.Purple, fontSize = 14.sp, modifier = Modifier.clickable { onLeague(league) }.padding(8.dp))
+                        if (Leagues.byName(league)?.espnPath != null) Text("Ladder ›", color = Neon.Purple, fontSize = 14.sp, modifier = Modifier.clickable { onLeague(league) }.padding(16.dp))
                     }
                 }
                 items(list, key = { it.id }) { g ->

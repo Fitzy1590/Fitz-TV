@@ -183,7 +183,7 @@ object Recorder {
                 if (!seen.add(s)) continue
                 Http.get(s, ua, big = true).use { r -> r.body!!.byteStream().copyTo(out) }
             }
-            while (seen.size > 200) seen.remove(seen.first())
+            while (seen.size > maxOf(200, segs.size)) seen.remove(seen.first())   // long playlists: never forget a listed segment
             if (text.contains("#EXT-X-ENDLIST")) return true
             delay(target * 1000 / 2)
         }

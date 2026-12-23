@@ -9,7 +9,7 @@ Every user-facing change ships in both apps.
 - `./gradlew lintDebug` — must pass (Stop hook runs it)
 - `./gradlew check --offline 2>&1 | head -50` — quick all-module check (needs a warm Gradle cache)
 - Needs an Android SDK: `$ANDROID_HOME` or `sdk.dir` in `local.properties` (untracked).
-- CI (`.github/workflows/build.yml`): unit tests + `assembleRelease` on every push; publishes a
+- CI (`.github/workflows/build.yml`): `assembleRelease` on every push (it does **not** run `:shared:test`, run it locally); publishes a
   GitHub release with `FitzTV-TV.apk` / `FitzTV-Mobile.apk` (in-app updater + permanent link).
   Any branch push becomes the latest release and auto-installs on devices (SPEC.md §3.6).
 
@@ -39,7 +39,7 @@ Every user-facing change ships in both apps.
   picker), line icons, no decorative glows. `.claude/skills/unslop` for cleanup passes.
 - Playback: Media3 ExoPlayer primary + libVLC fallback (no libmpv or C++ on Android). Buffered
   bytes capped from heap size; SurfaceView only; players released in `onStop`. Details: `.claude/rules/`.
-- Progress and verification checks: `FEATURE_PROGRESS.md`. Architecture and audit: `SPEC.md`.
+- Progress and verification checks: `FEATURE_PROGRESS.md`. Architecture and audit: `SPEC.md`, `ARCHITECTURE.md`.
 
 ## Working style
 - Read the target file before editing. Minimal diffs (< 10 changed lines where possible), no

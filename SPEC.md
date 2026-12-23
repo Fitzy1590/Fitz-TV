@@ -111,3 +111,13 @@ given · [UNCERTAIN] verify before acting · [UNKNOWN] not determinable here.
 - Stalls: Diagnostics export (Settings › Diagnostics) rebuffer count, before/after this change.
 - Passthrough: AVR front panel shows Dolby Digital / DTS on an AC-3 stream (ExoPlayer and VLC).
 - Focus: walk every screen with ▲▼◀▶ and Back; no element without visible focus, no trap.
+
+## 6. Audit 2026-12-23 (fixes; tests in `shared/src/test/java/com/fitztv/AuditFixesTest.kt`)
+- [ESTABLISHED] `TinyXml`: a bare `&` consumed the closing tag. Fixed, tested.
+- [ESTABLISHED] Xtream credentials with `# ? / %` or spaces broke stream URLs. Fixed, tested.
+- [ESTABLISHED] One failing source removed its channels and replays on refresh. Fixed; channels tested.
+- [ESTABLISHED] `Diagnostics` missed `host/user/pass/id` URLs. Fixed, tested.
+- [PLAUSIBLE] HLS recording re-appended segments when a playlist listed more than 200 (from code
+  reading). Fixed in `Recorder`, not run.
+- [ESTABLISHED] CI runs `:core:testReleaseUnitTest` only, and `core/src/test` does not exist, so
+  `shared/src/test` never runs in CI. Owner fix in `build.yml`: add `:shared:test`.

@@ -162,7 +162,7 @@ fun HomeTab(
             header("favh") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionHeader("My teams", Modifier.weight(1f))
-                    Text("Edit", color = Neon.Magenta, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp).clickable(onClick = onEditFavs))
+                    Text("Edit", color = Neon.Magenta, fontSize = 14.sp, modifier = Modifier.clickable(onClick = onEditFavs).padding(horizontal = 8.dp, vertical = 16.dp))
                 }
             }
             header("favs") {
