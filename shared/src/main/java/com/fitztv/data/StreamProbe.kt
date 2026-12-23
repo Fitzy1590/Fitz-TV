@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -215,8 +216,8 @@ class StreamProbe(platform: Platform) {
     fun probeOne(c: Channel, ua: String) {
         val before = known[c.id]?.checkedAt
         val gen = cancels.get()
-        checking.value = checking.value + c.id
-        try { probeOneInner(c, ua) } finally { checking.value = checking.value - c.id }
+        checking.update { it + c.id }
+        try { probeOneInner(c, ua) } finally { checking.update { it - c.id } }
         if (known[c.id]?.checkedAt == before && cancels.get() == gen) misses[c.id] = System.currentTimeMillis() else misses.remove(c.id)
     }
 

@@ -73,7 +73,7 @@ fun GameHub(app: FitzApp, game: Game, startReplays: Boolean, onGame: (Game) -> U
             // Header: league + close.
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(game.league.uppercase(), fontFamily = SairaCondensed, color = Neon.TextDim, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text("Close", color = Neon.Purple, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onDismiss).padding(8.dp))
+                Text("Close", color = Neon.Purple, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onDismiss).padding(16.dp))
             }
             // Scoreboard.
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

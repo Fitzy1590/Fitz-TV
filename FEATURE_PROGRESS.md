@@ -163,6 +163,11 @@ Status key: `[x]` done and verified in CI · `[~]` done, needs device verificati
     - Verify: open a live game's streams, press Re-check; labels change to measured values and the order updates.
   - `collectAsState()` replaced by `collectAsStateWithLifecycle()` on all TV and phone screens.
 
+## Audit 2026-12-23
+- [~] Parser, credential, refresh, redaction fixes (`SPEC.md` §6); `:shared:test` passes
+- [~] HLS recording past 200 segments; phone touch targets (Ladder, Close, Edit): not built or seen on a device
+- [ ] Owner: add `:shared:test` to `build.yml`
+
 ## Verification baseline (every change)
 - [x] `./gradlew testDebugUnitTest` locally; `:core:testReleaseUnitTest` in CI before building
 - [x] `./gradlew assembleRelease` (CI)

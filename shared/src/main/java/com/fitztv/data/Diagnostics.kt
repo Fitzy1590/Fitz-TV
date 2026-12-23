@@ -27,6 +27,8 @@ object Diagnostics {
         Regex("(?i)(https?://)[^/@\\s]+:[^/@\\s]*@") to "$1[REDACTED]@",
         // Xtream paths: /live/USER/PASS/ID.ts, /movie/..., /series/..., /timeshift/USER/PASS/...
         Regex("(?i)/(live|movie|series|timeshift)/[^/\\s]+/[^/\\s]+/") to "/$1/[REDACTED]/[REDACTED]/",
+        // Short Xtream form: host/USER/PASS/ID(.ts)
+        Regex("(?i)(https?://[^/\\s]+)/[^/\\s]+/[^/\\s]+/(\\d+(?:\\.\\w+)?)(?=$|[\\s?\"')\\],;:])") to "$1/[REDACTED]/[REDACTED]/$2",
         // key=value in query strings or headers
         Regex("(?i)\\b(username|password|pass|pwd|token|api[_-]?key|key|auth|authorization|swid|espn_s2|secret|sig|signature)=[^&\\s;\"]+") to "$1=[REDACTED]",
         // header style "Name: value"

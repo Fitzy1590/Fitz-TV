@@ -27,6 +27,9 @@ object XtreamClient {
         return "${base(source)}/player_api.php?username=$u&password=$p" + (action?.let { "&action=$it" } ?: "")
     }
 
+    /** A username or password as one URL path segment: "#", "?" and "/" would otherwise cut the stream URL short. */
+    private fun segment(s: String) = s.replace("%", "%25").replace("#", "%23").replace("?", "%3F").replace("/", "%2F").replace(" ", "%20")
+
     fun epgUrl(source: Source): String {
         if (source.epgUrl.isNotBlank()) return source.epgUrl
         val u = URLEncoder.encode(source.username, "UTF-8")
@@ -55,8 +58,8 @@ object XtreamClient {
             XtreamFormat.TS -> "ts"
             XtreamFormat.AUTO -> if (info.allowsHls) "m3u8" else "ts"
         }
-        val u = source.username
-        val p = source.password
+        val u = segment(source.username)
+        val p = segment(source.password)
         val out = ArrayList<Channel>()
         for (el in streams) {
             val o = el as? JsonObject ?: continue
@@ -117,8 +120,8 @@ object XtreamClient {
                 val sport = Text.classify(name, "") ?: return@mapNotNull null
                 Triple(o.str("category_id") ?: return@mapNotNull null, name, sport)
             }.take(40)
-        val u = source.username
-        val p = source.password
+        val u = segment(source.username)
+        val p = segment(source.password)
         return cats.flatMap { (id, catName, sport) ->
             runCatching {
                 json.parseToJsonElement(Http.getString(api(source, "get_vod_streams") + "&category_id=$id", ua, big = true)).jsonArray

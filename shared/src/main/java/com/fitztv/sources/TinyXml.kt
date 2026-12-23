@@ -99,8 +99,11 @@ class TinyXml(private val r: Reader) {
 
     private fun entity(): String {
         val sb = StringBuilder()
-        while (sb.length < 10) { val c = read(); if (c == -1 || c == ';'.code) break; sb.append(c.toChar()) }
+        // A bare "&" ("Tom & Jerry") is kept as text: never read past the name, or the closing tag is lost.
+        while (sb.length < 10 && peek().let { it == '#'.code || (it != -1 && Character.isLetterOrDigit(it)) }) sb.append(read().toChar())
         val e = sb.toString()
+        if (peek() != ';'.code) return "&$e"
+        read()
         return when {
             e == "amp" -> "&"; e == "lt" -> "<"; e == "gt" -> ">"; e == "quot" -> "\""; e == "apos" -> "'"
             e.startsWith("#x") || e.startsWith("#X") -> e.drop(2).toIntOrNull(16)?.let { String(Character.toChars(it)) } ?: ""

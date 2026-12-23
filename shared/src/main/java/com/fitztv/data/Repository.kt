@@ -434,7 +434,12 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
                             (src.epgUrl.ifBlank { r.epgUrl.orEmpty() }).takeIf { it.isNotBlank() }?.let { epgUrls += it }
                         }
                     }
-                }.onFailure { errors += "${src.name}: ${it.message}" }
+                }.onFailure { e ->
+                    errors += "${src.name}: ${e.message}"
+                    // A provider that is briefly down keeps what it had, instead of vanishing from the guide.
+                    all += _channels.value.filter { it.sourceId == src.id }
+                    if (withEpg) vodItems += _vod.value.filter { it.id.startsWith("${src.id}:") }
+                }
             }
             if (all.isNotEmpty() || errors.isEmpty()) {
                 _channels.value = all
