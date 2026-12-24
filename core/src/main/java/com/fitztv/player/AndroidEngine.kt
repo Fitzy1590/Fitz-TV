@@ -39,6 +39,7 @@ class AndroidEngineHost(context: Context) : EngineHost {
     private val ctx = context
     override fun createEngine(vlc: Boolean, settings: AppSettings, callback: EngineCallback, multiview: Boolean, tuning: StreamTuning): PlaybackEngine =
         if (vlc) VlcEngine(ctx, settings, callback) else ExoEngine(ctx, settings, callback, multiview, tuning)
+    override val canWarm = true
     override fun acquireWifiBoost() = WifiBoost.acquire(app)
     override fun releaseWifiBoost() = WifiBoost.release()
 }

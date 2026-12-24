@@ -226,6 +226,13 @@ fun SettingsTab(app: FitzApp, onEditFavs: () -> Unit) {
         }
         item {
             Row2(
+                "Fast zap",
+                if (s.fastZap) "On — the next channel is loaded in the background when your plan has a spare stream (Xtream only)" else "Off",
+                if (s.fastZap) "Turn off" else "Turn on",
+            ) { update { it.copy(fastZap = !it.fastZap) } }
+        }
+        item {
+            Row2(
                 "Fix unstable streams automatically",
                 if (s.selfHeal) "On — a stream that keeps reconnecting is retried with another player identity, a bigger buffer and a longer wait after stalls; a fix that works is remembered for that channel"
                 else "Off — streams reconnect the normal way",

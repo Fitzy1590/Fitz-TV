@@ -200,6 +200,11 @@ fun SettingsScreen(app: FitzApp) {
             }
         }
         item {
+            SettingRow("Fast zap", if (s.fastZap) "On — the next channel is loaded in the background when your plan has a spare stream (Xtream only)" else "Off") {
+                update { it.copy(fastZap = !it.fastZap) }
+            }
+        }
+        item {
             SettingRow("Match frame rate", if (s.matchFrameRate) "On — switch the TV to the stream's refresh rate (smooth motion)" else "Off") {
                 update { it.copy(matchFrameRate = !it.matchFrameRate) }
             }
