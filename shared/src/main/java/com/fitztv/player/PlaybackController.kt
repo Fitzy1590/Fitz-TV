@@ -52,7 +52,15 @@ class PlaybackController(
     private val scope: CoroutineScope,
     /** One tile of multiview: independent of the main player queue. */
     private val multiview: Boolean = false,
+    private val spareStream: suspend (Channel) -> Boolean = { hasSpareStream(settings.value, it) },
 ) : EngineCallback {
+
+    private var warm: WarmPlayer? = null
+    private var warmJob: Job? = null
+    private var warmTried = false
+    /** Which way the last zap went in the queue: the warm player follows it. */
+    private var zapStep = 1
+    private var lastIndex = -1
 
     private var volume = 1f
 
@@ -76,7 +84,7 @@ class PlaybackController(
 
     private var handleAudioFocus = true
     /** Off while in picture-in-picture so another app's audio doesn't pause this stream. */
-    fun setHandleAudioFocus(h: Boolean) { handleAudioFocus = h; engine?.setHandleAudioFocus(h) }
+    fun setHandleAudioFocus(h: Boolean) { handleAudioFocus = h; engine?.setHandleAudioFocus(h); if (!h) dropWarm() }
 
     /** Channel identity for per-channel settings (stable across playlist refreshes). */
     private fun syncKey(c: Channel) = c.sourceId + "|" + com.fitztv.sports.Text.norm(c.name).trim()
@@ -210,7 +218,16 @@ class PlaybackController(
             host.acquireWifiBoost()
             repo.probe.cancelInFlight()   // never compete with a quality check for the provider's connection
         }
-        val e = if (current != null && current.isVlc == wantVlc && engineTuning.sameBuild(tuning)) current else {
+        // A warm player on this channel takes over; any other one must free its connection first.
+        val ready = warm?.takeIf { it.channel.id == channel.id && !wantVlc && !keepTuning && tuning.isDefault }
+        warmJob?.cancel(); warmJob = null
+        warmTried = false
+        if (ready == null) dropWarm() else warm = null
+        val e = if (ready != null) {
+            current?.release()
+            engineTuning = tuning
+            ready.engine
+        } else if (current != null && current.isVlc == wantVlc && engineTuning.sameBuild(tuning)) current else {
             current?.release()
             engineTuning = tuning
             host.createEngine(wantVlc, if (wantVlc) settings.value.copy(
@@ -219,7 +236,11 @@ class PlaybackController(
             ) else settings.value, this, multiview, tuning)
         }
         engine = e
-        if (!multiview) PlaybackQueue.channels.indexOfFirst { it.id == channel.id }.takeIf { it >= 0 }?.let { PlaybackQueue.index = it }
+        if (!multiview) PlaybackQueue.channels.indexOfFirst { it.id == channel.id }.takeIf { it >= 0 }?.let {
+            PlaybackQueue.index = it
+            if (lastIndex >= 0 && it != lastIndex) zapStep = if (it == (lastIndex - 1).mod(PlaybackQueue.channels.size)) -1 else 1
+            lastIndex = it
+        }
         e.setVolume(volume)
         if (!handleAudioFocus) e.setHandleAudioFocus(false)
         e.setAudioOffsetMs(settings.value.audioOffsets[syncKey(channel)] ?: settings.value.audioOffsetDefault)
@@ -228,7 +249,12 @@ class PlaybackController(
         _state.value = PlayerState(channel = channel, engine = e, buffering = true,
             degraded = requested?.let { it.id != channel.id } ?: false, mode = mode)
         markBuffering(true)
-        e.play(startUrl)
+        if (ready == null) e.play(startUrl) else {
+            ready.handOver(this)
+            e.setHandleAudioFocus(handleAudioFocus)
+            if (ready.ready) onPlaying()
+            ready.video?.invoke()
+        }
         startWatchdog()
     }
 
@@ -248,6 +274,7 @@ class PlaybackController(
 
     fun togglePause() {
         val e = engine ?: return
+        dropWarm()
         if (holdJob != null) { holdJob?.cancel(); holdJob = null; _state.update { it.copy(paused = true, message = null) }; return }
         if (_state.value.paused) { e.resume(); _state.update { it.copy(paused = false) }; lastPosChange = System.currentTimeMillis() }
         else { e.pause(); _state.update { it.copy(paused = true) } }
@@ -356,6 +383,7 @@ class PlaybackController(
         flushWatch()
         watchdog?.cancel(); retryJob?.cancel(); upgradeJob?.cancel(); holdJob?.cancel(); holdJob = null
         if (engine != null) { com.fitztv.data.QualityScout.activePlayers.decrementAndGet(); host.releaseWifiBoost() }
+        dropWarm()
         engine?.release(); engine = null
         _state.update { it.copy(engine = null) }
         repo.probe.save()
@@ -384,6 +412,7 @@ class PlaybackController(
 
     override fun onError(kind: ErrorKind, message: String) {
         com.fitztv.data.Diagnostics.log("player", "error $kind ${playing?.label ?: ""}: $message")
+        dropWarm()
         when (kind) {
             ErrorKind.ENDED -> when (mode) {
                 PlayMode.VOD -> _state.update { it.copy(message = "Replay finished", buffering = false) }
@@ -507,6 +536,7 @@ class PlaybackController(
     private fun stalled() {
         val e = engine ?: return
         val now = System.currentTimeMillis()
+        dropWarm()   // the stream on screen needs the bandwidth
         playing?.let { repo.probe.recordStall(it) }
         if (mode != PlayMode.LIVE) return
         if (now - lastStallAt > 5 * 60_000L) strikes = 0
@@ -582,6 +612,7 @@ class PlaybackController(
         val cur = playing ?: return false
         com.fitztv.data.Diagnostics.log("player", "failover from ${cur.label}: $reason")
         repo.probe.markFailed(cur)
+        dropWarm()
         val next = nextCandidate(cur) ?: return false
         vlcFallbackUsed = false
         // Next few streams in order; the first that really sends data wins (checked together, 3 s at most).
@@ -615,6 +646,32 @@ class PlaybackController(
         val after = if (i >= 0) pool.drop(i + 1) else pool
         return after.firstOrNull { !repo.probe.recentlyFailed(it) }
             ?: pool.firstOrNull { it.id != cur.id && !repo.probe.recentlyFailed(it) }
+    }
+
+    // ---- warm player (fast zap) ----------------------------------------------------------
+
+    private fun dropWarm() {
+        warmJob?.cancel(); warmJob = null
+        warm?.engine?.release(); warm = null
+    }
+
+    /** Once per stream, after it has played smoothly: warm up the next channel if it is safe to. */
+    private fun warmNext() {
+        val s = settings.value
+        val queue = PlaybackQueue.channels
+        if (warmTried || !host.canWarm || multiview || !s.fastZap || s.tunneling || s.engine == Engine.VLC) return
+        if (mode != PlayMode.LIVE || !handleAudioFocus || providerBusyLately() || queue.size < 2) return
+        val cur = playing ?: return
+        val next = queue[(PlaybackQueue.index + zapStep).mod(queue.size)]
+        if (next.id == cur.id || next.vod || repo.fixes.get(next) != null || repo.probe.recentlyFailed(next)) return
+        warmTried = true
+        warmJob = scope.launch {
+            if (!spareStream(next) || playing?.id != cur.id) return@launch
+            var made: WarmPlayer? = null
+            made = WarmPlayer(next, host, settings.value) { scope.launch { if (warm === made) dropWarm() } }
+            warm = made
+            made.start()
+        }
     }
 
     private fun markBuffering(b: Boolean) {
@@ -676,6 +733,7 @@ class PlaybackController(
                         if (failover("Black screen")) continue
                     }
                 } else blackSince = 0
+                if (playingSince > 0 && frameSeen && now - playingSince > 5_000) warmNext()
                 if (playingSince > 0) {
                     val pos = e.positionMs()
                     if (pos != lastPos) { lastPos = pos; lastPosChange = now }

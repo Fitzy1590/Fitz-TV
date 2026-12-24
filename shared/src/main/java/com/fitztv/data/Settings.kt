@@ -27,6 +27,8 @@ data class AppSettings(
     /** Seconds of video to keep buffered ahead (bigger = fewer stalls, slower zaps). */
     val bufferSeconds: Int = 30,
     val matchFrameRate: Boolean = true,
+    /** Keep the next channel playing hidden when the provider has a spare stream. */
+    val fastZap: Boolean = true,
     /**
      * Experimental: tunnelled playback — the video and audio hardware sync each other directly
      * (Android TV / Shield). Can be smoother with lower CPU use; some streams or audio setups

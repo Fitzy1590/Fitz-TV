@@ -65,7 +65,7 @@ class ExoEngine(
     // Buffered media lives on the Java heap (DefaultAllocator byte[]), so a time-only buffer at 4K
     // bitrates can outgrow a 2-3 GB TV's heap. Cap bytes at a share of the heap; at HD bitrates the
     // time thresholds still decide. Multiview: up to 4 players share the heap.
-    private val bufferBytes = (Runtime.getRuntime().maxMemory() / if (multiview) 16 else 4)
+    private val bufferBytes = (Runtime.getRuntime().maxMemory() / if (multiview) 16 else if (settings.fastZap) 6 else 4)
         .coerceIn(16L shl 20, 192L shl 20).toInt()
     private val loadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(

@@ -175,3 +175,12 @@ Median and worst zap time, cold and warm, 20 zaps each; rebuffers per hour befor
   Phase 2 must not change `PlaybackController` switching, stall handling or rebuffer windows.
 - Step 2 (start buffer 500 ms) is for first play only; compare rebuffer counts and revert if worse.
 - Step 3 (adaptive `LoadControl`) waits until that work is merged, and never lowers its rebuffer windows.
+
+### 7.6 Warm player as built (2026-12-24)
+- Gate: setting "Fast zap" (default on), Xtream source with `max_connections >= 2` and one free, live,
+  no multiview, tunneling, VLC engine, picture-in-picture mute or remembered stream fix.
+- Starts after 5 s of smooth playback on the next queue entry in the last zap direction. Dropped on a
+  stall, error, pause or failover.
+- With fast zap on and an Xtream source, each player's buffer cap is heap/6 instead of heap/4.
+- The warm player has no surface, so the decoder starts on the zap [PLAUSIBLE]; zap time is unmeasured.
+- Not handled: a scheduled recording that starts while the warm player holds the last free stream.

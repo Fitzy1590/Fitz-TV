@@ -26,6 +26,8 @@ interface EngineHost {
         vlc: Boolean, settings: com.fitztv.data.AppSettings, callback: EngineCallback,
         multiview: Boolean, tuning: StreamTuning,
     ): PlaybackEngine
+    /** Whether this platform can run a second, hidden player for fast zapping. */
+    val canWarm: Boolean get() = false
     fun acquireWifiBoost() {}
     fun releaseWifiBoost() {}
 }
