@@ -409,7 +409,10 @@ class PlaybackController(
         }
     }
 
-    override fun onFirstFrame() { frameSeen = true; upgradedFrom = null }
+    override fun onFirstFrame() {
+        if (!frameSeen) com.fitztv.data.Diagnostics.log("zap", "${System.currentTimeMillis() - streamStartedAt} ms to picture: ${playing?.label ?: ""}")
+        frameSeen = true; upgradedFrom = null
+    }
 
     override fun onVideoInfo(width: Int, height: Int, fps: Float, decoder: String?) {
         playing?.let { repo.probe.record(it, height, fps); engine?.bitrateKbps()?.let { b -> repo.probe.recordBitrate(it, b) } }
