@@ -563,7 +563,7 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
 
     /**
      * Stream ranking, best first: not failed in the last 10 minutes, then not showing something else,
-     * then match confidence, then resolution (4K, 1080p, 720p / unknown, SD) and 50/60 fps.
+     * then SD below HD, then match confidence, then resolution (4K, 1080p, 720p / unknown, SD) and 50/60 fps.
      * Favourite categories, language and history only order streams of equal quality.
      */
     fun isPriority(c: Channel) = PriorityGroups.matches(c, settings.value.priorityGroups)
@@ -577,7 +577,10 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         compareBy<Pair<Channel, Int>> { probe.recentlyFailed(it.first) }
             // Showing something else right now (name / TV guide) — last, whatever its quality.
             .thenBy { verdict(it.first) == GameMatcher.Verdict.CONTRADICTED }
-            // Match confidence first: confirmed this game, then likely, then weak guesses.
+            // Weak guesses stay below everything that is probably this game; then SD below any HD.
+            .thenBy { GameMatcher.matchTier(it.second, verdict(it.first)) == 2 }
+            .thenBy { if (probe.rank(it.first) < 2) 1 else 0 }
+            // Match confidence: confirmed this game, then likely, then weak guesses.
             .thenBy { GameMatcher.matchTier(it.second, verdict(it.first)) }
             // Highest resolution first: 4K, 1080p, then 720p / unknown, then SD.
             .thenByDescending { probe.rank(it.first) }

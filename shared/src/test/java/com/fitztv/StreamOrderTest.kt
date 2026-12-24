@@ -39,6 +39,13 @@ class StreamOrderTest {
         assertEquals(listOf(uhd, fhd, hd), sorted)
     }
 
+    @Test fun sdGoesBelowHdEvenWhenConfirmed() {
+        val repo = Repository(platform, SettingsStore(platform))
+        val sd = channel("ESPN SD"); val hd = channel("ESPN HD")
+        val sorted = listOf(sd to 100, hd to 60).sortedWith(repo.streamOrder()).map { it.first }
+        assertEquals(listOf(hd, sd), sorted)
+    }
+
     @Test fun firstAliveKeepsRankingOrderOverSpeed() = runBlocking {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.executor = java.util.concurrent.Executors.newCachedThreadPool()
