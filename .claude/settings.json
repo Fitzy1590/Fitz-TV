@@ -1,5 +1,7 @@
 {
   "outputStyle": "Concise",
+  "model": "opusplan",
+  "env": { "CLAUDE_CODE_SUBAGENT_MODEL": "haiku" },
   "permissions": {
     "deny": [
       "Read(**/*.jks)",
@@ -11,6 +13,7 @@
       "Read(node_modules/**)",
       "Read(build/**)",
       "Read(**/build/**)",
+      "Read(.gradle/**)",
       "Read(*.lock)",
       "Read(./.env*)",
       "Read(**/*.env*)",
