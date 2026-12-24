@@ -168,3 +168,10 @@ switching; (c) warm player even when the connection limit is unknown.
 ### 7.4 Acceptance (measured, on the Shield and one non-Tegra device)
 Median and worst zap time, cold and warm, 20 zaps each; rebuffers per hour before/after;
 `dumpsys meminfo` with the warm player; no provider 403/429/458 with fast zap on.
+
+### 7.5 Owner preference, 2026-12-24 (overrides 7.2 and 7.3 where they differ)
+- Stay on a 4K/1080p stream and buffer behind live rather than switch early or hold the live edge.
+- The buffering and stream-switching behaviour is being built separately (stream quality work).
+  Phase 2 must not change `PlaybackController` switching, stall handling or rebuffer windows.
+- Step 2 (start buffer 500 ms) is for first play only; compare rebuffer counts and revert if worse.
+- Step 3 (adaptive `LoadControl`) waits until that work is merged, and never lowers its rebuffer windows.
