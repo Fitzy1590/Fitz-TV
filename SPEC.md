@@ -184,3 +184,11 @@ Median and worst zap time, cold and warm, 20 zaps each; rebuffers per hour befor
 - With fast zap on and an Xtream source, each player's buffer cap is heap/6 instead of heap/4.
 - The warm player has no surface, so the decoder starts on the zap [PLAUSIBLE]; zap time is unmeasured.
 - Not handled: a scheduled recording that starts while the warm player holds the last free stream.
+
+### 7.7 Adaptive buffer as built (2026-12-24)
+- For 5 min after a rebuffer, loading continues to the maximum (buffer setting + 20 s) instead of
+  waiting for the refill mark. Byte cap, start and rebuffer windows are unchanged.
+- The requested 2.5 s minimum is not used: it sits below today's floor and would let the buffer drain
+  further, against §7.5.
+- [PLAUSIBLE] Little effect on live MPEG-TS: the server sends at about real time, so only the pauses
+  that fall behind live add buffer. HLS is limited by the playlist window.

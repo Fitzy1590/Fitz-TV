@@ -18,7 +18,6 @@ import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -67,19 +66,19 @@ class ExoEngine(
     // time thresholds still decide. Multiview: up to 4 players share the heap.
     private val bufferBytes = (Runtime.getRuntime().maxMemory() / if (multiview) 16 else if (settings.fastZap) 6 else 4)
         .coerceIn(16L shl 20, 192L shl 20).toInt()
-    private val loadControl = DefaultLoadControl.Builder()
-        .setBufferDurationsMs(
-            /* minBufferMs = */ (bufferMs * 2 / 3).coerceAtLeast(8_000),
-            /* maxBufferMs = */ bufferMs + 20_000,
-            /* bufferForPlaybackMs = */ tuning.startMs,
-            /* bufferForPlaybackAfterRebufferMs = */ tuning.rebufferMs,
-        )
-        .setTargetBufferBytes(bufferBytes)
-        .setPrioritizeTimeOverSizeThresholds(false)
+    private val boost5Min = StallBoost(bufferMs + 20_000L, bufferBytes)
+    private var hasPlayed = false
+    private val loadControl = AdaptiveLoadControl(
+        minBufferMs = (bufferMs * 2 / 3).coerceAtLeast(8_000),
+        maxBufferMs = bufferMs + 20_000,
+        startMs = tuning.startMs,
+        rebufferMs = tuning.rebufferMs,
+        targetBytes = bufferBytes,
         // Keep the last 15 s in memory so quick 3-second rewinds are instant (counts against
         // bufferBytes). Multiview windows never rewind.
-        .setBackBuffer(if (multiview) 0 else 15_000, true)
-        .build()
+        backBufferMs = if (multiview) 0 else 15_000,
+        boost = boost5Min,
+    )
 
     private val retryPolicy = object : DefaultLoadErrorHandlingPolicy(/* minimumLoadableRetryCount = */ 8) {
         override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
@@ -153,8 +152,8 @@ class ExoEngine(
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
-                    Player.STATE_BUFFERING -> cb.onBuffering(true)
-                    Player.STATE_READY -> { cb.onBuffering(false); cb.onPlaying() }
+                    Player.STATE_BUFFERING -> { if (hasPlayed) boost5Min.stalled(); cb.onBuffering(true) }
+                    Player.STATE_READY -> { hasPlayed = true; cb.onBuffering(false); cb.onPlaying() }
                     Player.STATE_ENDED -> cb.onError(ErrorKind.ENDED, "Stream ended")
                     else -> Unit
                 }
@@ -194,6 +193,8 @@ class ExoEngine(
     }
 
     override fun play(url: String) {
+        if (url != this.url) boost5Min.reset()   // a reconnect keeps the boost
+        hasPlayed = false
         this.url = url
         maxBitrateCap = Int.MAX_VALUE
         restoreQuality()
