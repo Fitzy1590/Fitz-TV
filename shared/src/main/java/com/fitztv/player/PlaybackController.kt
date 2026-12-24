@@ -40,9 +40,9 @@ enum class PlayMode { LIVE, ARCHIVE, VOD }
 /**
  * Owns the active engine and keeps the stream alive:
  *  - reconnects instantly on network drops and "behind live window" errors,
- *  - detects frozen video (position not advancing) and long stalls,
- *  - steps quality down (HLS rung, then lower-quality variant channel) when stalls repeat,
- *  - climbs back to full quality once playback has been stable for a while,
+ *  - detects frozen video (position not advancing),
+ *  - on a stall, holds the picture to build a buffer (3 s, then 5 s); the third stall holds
+ *    10 s and moves to the next stream. Five smooth minutes start the count again,
  *  - falls back from ExoPlayer to VLC on unsupported streams.
  */
 class PlaybackController(
@@ -109,13 +109,15 @@ class PlaybackController(
     private var blackSince = 0L
     private var blackSwitches = 0
     private var lastPosChange = 0L
-    private val stalls = ArrayDeque<Long>()
     private var retries = 0
     private var vlcFallbackUsed = false
     private var currentUrl: String? = null
     private var altFormatTried = false
-    /** Stable time needed before climbing back to full quality; doubles each time we have to step down. */
-    private var upgradeAfterMs = 90_000L
+    /** Stalls on this stream since the last smooth stretch. */
+    private var strikes = 0
+    private var lastStallAt = 0L
+    /** Set while we keep the player paused so it can build a buffer. */
+    private var holdJob: Job? = null
 
     /** Ranked alternatives (best first) to fall back through if this stream fails. */
     private var candidates: List<Channel> = emptyList()
@@ -128,7 +130,6 @@ class PlaybackController(
         autoUpgrades = 0
         blackSwitches = 0
         upgradeCheckedFor = null
-        upgradeAfterMs = 90_000L
         start(channel, preferVlc = settings.value.engine == Engine.VLC)
     }
 
@@ -195,9 +196,10 @@ class PlaybackController(
         blackSince = 0
         retryJob?.cancel()
         upgradeJob?.cancel(); upgradeJob = null
+        endHold()
         playing = channel
         retries = 0
-        stalls.clear()
+        if (!keepTuning) strikes = 0
         val wantVlc = preferVlc || tuning.vlc
         val startUrl = if (tuning.altFormat) (altUrl(channel.streamUrl) ?: channel.streamUrl) else channel.streamUrl
         currentUrl = startUrl
@@ -246,6 +248,7 @@ class PlaybackController(
 
     fun togglePause() {
         val e = engine ?: return
+        if (holdJob != null) { holdJob?.cancel(); holdJob = null; _state.update { it.copy(paused = true, message = null) }; return }
         if (_state.value.paused) { e.resume(); _state.update { it.copy(paused = false) }; lastPosChange = System.currentTimeMillis() }
         else { e.pause(); _state.update { it.copy(paused = true) } }
     }
@@ -309,6 +312,7 @@ class PlaybackController(
     /** Back to the live edge. */
     fun goLive() {
         val e = engine ?: return
+        endHold()
         if (_state.value.paused) { e.resume(); _state.update { it.copy(paused = false) } }
         when (mode) {
             PlayMode.ARCHIVE -> {
@@ -327,6 +331,7 @@ class PlaybackController(
     private fun openArchive(targetMs: Long) {
         val e = engine ?: return
         val ch = playing ?: return
+        endHold()
         val now = System.currentTimeMillis()
         val oldest = now - ch.archiveDays * 86_400_000L
         val target = targetMs.coerceIn(oldest, now - 10_000)
@@ -349,7 +354,7 @@ class PlaybackController(
 
     fun release() {
         flushWatch()
-        watchdog?.cancel(); retryJob?.cancel(); upgradeJob?.cancel()
+        watchdog?.cancel(); retryJob?.cancel(); upgradeJob?.cancel(); holdJob?.cancel(); holdJob = null
         if (engine != null) { com.fitztv.data.QualityScout.activePlayers.decrementAndGet(); host.releaseWifiBoost() }
         engine?.release(); engine = null
         _state.update { it.copy(engine = null) }
@@ -359,16 +364,11 @@ class PlaybackController(
     // ---- EngineCallback ------------------------------------------------------------------
 
     override fun onBuffering(buffering: Boolean) {
-        if (buffering && _state.value.buffering.not() && playingSince > 0) {
-            val now = System.currentTimeMillis()
-            stalls.addLast(now)
-            while (stalls.isNotEmpty() && now - stalls.first() > 90_000) stalls.removeFirst()
-            playing?.let { repo.probe.recordStall(it) }
-            if (is4k() && stalls.size >= 2 && failover("4K keeps buffering")) { stalls.clear(); return }
-            if (stalls.size >= 3) { stalls.clear(); stepDown("Repeated buffering") }
+        if (buffering && !_state.value.buffering && !_state.value.paused && holdJob == null && playingSince > 0) {
+            markBuffering(true)
+            stalled()
+            return
         }
-        // A stall that lasted 3 s or more counts towards "unstable" (short blips are normal on live streams).
-        if (!buffering && bufferingSince > 0 && System.currentTimeMillis() - bufferingSince >= 3_000 && noteTrouble()) return
         markBuffering(buffering)
     }
 
@@ -456,6 +456,8 @@ class PlaybackController(
         retryJob?.cancel()
         if (noteTrouble()) return
         retries++
+        // Never showed a picture and two quick retries failed: it's dead, don't wait for the 10 s check.
+        if (retries == 3 && !frameSeen && mode == PlayMode.LIVE && !providerBusyLately() && failover("Stream unavailable")) return
         if (mode == PlayMode.ARCHIVE && retries >= 3) {
             flash("Catch-up unavailable – back to live")
             goLive()
@@ -498,31 +500,51 @@ class PlaybackController(
         }
     }
 
-    /** Lower quality one step. Returns true if something changed. */
-    private fun stepDown(reason: String): Boolean {
-        val e = engine ?: return false
-        com.fitztv.data.Diagnostics.log("player", "step down: $reason")
-        lastStepDownAt = System.currentTimeMillis()
-        upgradeAfterMs = minOf(upgradeAfterMs * 2, 30 * 60_000L)
-        if (e.lowerQuality()) {
-            _state.update { it.copy(degraded = true, message = "$reason – lowering quality") }
-            return true
+    /**
+     * The picture stopped for data. Pause, let the buffer build and carry on from the same spot
+     * (a little behind live); the third time, give up on this stream after 10 s.
+     */
+    private fun stalled() {
+        val e = engine ?: return
+        val now = System.currentTimeMillis()
+        playing?.let { repo.probe.recordStall(it) }
+        if (mode != PlayMode.LIVE) return
+        if (now - lastStallAt > 5 * 60_000L) strikes = 0
+        lastStallAt = now
+        strikes++
+        com.fitztv.data.Diagnostics.log("player", "stall $strikes on ${playing?.label ?: ""}")
+        e.pause()
+        _state.update { it.copy(message = if (strikes < 3) "Buffering – will resume where it paused" else "Stream keeps stalling – switching soon") }
+        holdJob = scope.launch {
+            if (strikes >= 3) {
+                delay(10_000)
+                holdJob = null
+                strikes = 0
+                e.resume()   // not every engine un-pauses when the next stream loads
+                if (failover("Stream keeps stalling")) return@launch
+            } else {
+                // Count the hold from when data is flowing again, so there is really that much buffered.
+                var waited = 0
+                while (bufferingSince > 0 && waited < 10_000) { delay(500); waited += 500 }
+                delay(if (strikes == 1) 3_000 else 5_000)
+                holdJob = null
+            }
+            e.resume()
+            lastPosChange = System.currentTimeMillis()
+            _state.update { it.copy(message = null) }
         }
-        val cur = playing ?: return false
-        val lower = nextCandidate(cur)
-        if (lower != null) {
-            start(lower, e.isVlc)
-            _state.update { it.copy(degraded = true, message = "$reason – switched to ${lower.label}") }
-            return true
-        }
-        e.reconnect()
-        return false
+    }
+
+    /** Drop a buffering pause (the stream is being changed). */
+    private fun endHold() {
+        if (holdJob == null) return
+        holdJob?.cancel(); holdJob = null
+        engine?.resume()
     }
 
     private var upgradeCheckedFor: String? = null
     private var autoUpgrades = 0
     private var upgradeJob: kotlinx.coroutines.Job? = null
-    private var lastStepDownAt = 0L
 
     /**
      * Seamless upgrade: once a stream shows its real resolution, if it is lower than another
@@ -531,8 +553,6 @@ class PlaybackController(
      */
     private fun maybeUpgrade(cur: Channel) {
         if (upgradeCheckedFor == cur.id || mode != PlayMode.LIVE || candidates.size < 2 || autoUpgrades >= 2) return
-        // Never undo a deliberate step down for buffering.
-        if (System.currentTimeMillis() - lastStepDownAt < 5 * 60_000L) return
         upgradeCheckedFor = cur.id
         val p = repo.probe
         val mine = p.resClass(cur)
@@ -597,9 +617,6 @@ class PlaybackController(
             ?: pool.firstOrNull { it.id != cur.id && !repo.probe.recentlyFailed(it) }
     }
 
-    /** The playing stream is a 4K one: a failure there should fall to the next-ranked stream quickly. */
-    private fun is4k() = playing?.let { repo.probe.resClass(it) == 3 } == true
-
     private fun markBuffering(b: Boolean) {
         val now = System.currentTimeMillis()
         if (b) { if (bufferingSince == 0L) bufferingSince = now; playingSince = 0 }
@@ -628,16 +645,14 @@ class PlaybackController(
                     } else if (!failover("No picture")) e.reconnect()
                     continue
                 }
-                if (bufferingSince > 0 && now - bufferingSince > (if (is4k()) 7_000 else 10_000) && retryJob?.isActive != true) {
-                    // Stuck buffering: reconnect at the live edge, stepping down if it keeps happening.
+                if (bufferingSince > 0 && now - bufferingSince > 10_000 && retryJob?.isActive != true && holdJob == null) {
+                    // Stuck buffering: reconnect at the live edge; it counts as another stall.
                     bufferingSince = now
-                    stalls.addLast(now)
-                    if (is4k() && failover("4K keeps buffering")) continue
-                    if (noteTrouble()) continue
-                    if (stalls.size >= 2) { stalls.clear(); stepDown("Slow stream") } else e.reconnect()
+                    stalled()
+                    if (strikes < 3) { endHold(); e.reconnect() }
                     continue
                 }
-                if (_state.value.paused) {
+                if (_state.value.paused || holdJob != null) {
                     lastPosChange = now
                     _state.update { it.copy(timeline = e.timeline()) }
                     continue
@@ -667,10 +682,11 @@ class PlaybackController(
                     else if (now - lastPosChange > 6_000) {
                         // Frozen picture without a buffering event: kick the stream.
                         lastPosChange = now
-                        playing?.let { repo.probe.recordStall(it) }
                         if (noteTrouble()) continue
-                        _state.update { it.copy(message = "Picture froze – reconnecting") }
-                        e.reconnect()
+                        markBuffering(true)   // so the reconnect isn't counted a second time
+                        stalled()
+                        if (strikes < 3) { endHold(); _state.update { it.copy(message = "Picture froze – reconnecting") }; e.reconnect() }
+                        continue
                     }
                     // An escalated tuning that then played smoothly for 2 minutes is remembered for this channel.
                     if (!fixRecorded && !tuning.isDefault && now - playingSince > 120_000) {
@@ -684,17 +700,6 @@ class PlaybackController(
                         val g = PlaybackQueue.gameId?.let { repo.game(it) }
                         if (ch != null && g != null) runCatching {
                             repo.hints.record(g, ch, _state.value.height, _state.value.fps, repo.matcher.looksLikeEvent(ch.name))
-                        }
-                    }
-                    // Stable for a while: go back up to the best quality.
-                    if (mode == PlayMode.LIVE && _state.value.degraded && now - playingSince > upgradeAfterMs) {
-                        playingSince = now
-                        val best = requested
-                        if (best != null && playing?.id != best.id && !repo.probe.recentlyFailed(best)) {
-                            start(best, e.isVlc)
-                        } else {
-                            e.restoreQuality()
-                            _state.update { it.copy(degraded = false) }
                         }
                     }
                 }
