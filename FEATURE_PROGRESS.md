@@ -182,7 +182,7 @@ Tracked in `windows/FEATURE_PROGRESS.md` (vote 2026-11-16: Option A, OptiScaler 
 - [x] Owner approval of `SPEC.md` §7 (2026-12-24, adjusted plan)
 - [~] Zap timer in Diagnostics (`[zap] N ms to picture`); device baseline pending
 - [~] Level-0 start buffer 500 ms (`StartBufferTest`); compare rebuffers on device
-- [ ] Adaptive `LoadControl`
+- [~] Adaptive `LoadControl` (`AdaptiveLoadControl.kt`, `StallBoostTest`); not built for Android or run on a device
 - [~] Gated warm player (fast zap, `DualPlayerPool.kt`, `FastZapTest`); not built for Android or run on a device
   - Verify: on an Xtream plan with 2+ streams, wait 10 s, zap down; `[zap]` time drops; no "provider busy". One-stream plan: no change.
 - [ ] Optional DoH toggle
