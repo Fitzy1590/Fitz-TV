@@ -176,3 +176,12 @@ Status key: `[x]` done and verified in CI · `[~]` done, needs device verificati
 
 ## 3. Windows port
 Tracked in `windows/FEATURE_PROGRESS.md` (vote 2026-11-16: Option A, OptiScaler + 0.5 ms timer + libmpv D3D11).
+
+## 4. Zero-buffer overhaul (`SPEC.md` §7)
+- [x] Phase 1: audit, blueprint, `.claude/rules/iptv-engine.md`, settings
+- [x] Owner approval of `SPEC.md` §7 (2026-12-24, adjusted plan)
+- [~] Zap timer in Diagnostics (`[zap] N ms to picture`); device baseline pending
+- [~] Level-0 start buffer 500 ms (`StartBufferTest`); compare rebuffers on device
+- [ ] Adaptive `LoadControl`
+- [ ] Gated warm player (fast zap)
+- [ ] Optional DoH toggle

@@ -37,7 +37,7 @@ data class StreamTuning(
     /** Buffer target multiplier: 1x, 1.5x, 2x, 3x. */
     val bufferFactor: Double get() = when (level) { 0 -> 1.0; 1 -> 1.5; 2 -> 2.0; else -> 3.0 }
     /** Buffered video needed before first play. */
-    val startMs: Int get() = when (level) { 0 -> 1_500; 1 -> 2_500; 2 -> 4_000; else -> 6_000 }
+    val startMs: Int get() = when (level) { 0 -> 500; 1 -> 2_500; 2 -> 4_000; else -> 6_000 }
     /** Buffered video needed to resume after a stall ("buffer re-time"). */
     val rebufferMs: Int get() = when (level) { 0 -> 4_000; 1 -> 7_000; 2 -> 10_000; else -> 15_000 }
 

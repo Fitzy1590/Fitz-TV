@@ -121,3 +121,57 @@ given · [UNCERTAIN] verify before acting · [UNKNOWN] not determinable here.
   reading). Fixed in `Recorder`, not run.
 - [ESTABLISHED] CI runs `:core:testReleaseUnitTest` only, and `core/src/test` does not exist, so
   `shared/src/test` never runs in CI. Owner fix in `build.yml`: add `:shared:test`.
+
+## 7. Zero-buffer overhaul blueprint (2026-12-24, awaiting owner approval)
+
+Request: zero-buffer live playback, zap < 200 ms, 4K60 on Android TV / Shield. These are targets;
+no zap time, stall rate or frame drop has been measured on any device [UNKNOWN].
+
+### 7.1 Map (current)
+`PlayerActivity` (keys, `matchDisplayMode`) → `PlaybackController` (`:shared`; watchdog, failover,
+tuning) → `PlaybackEngine` → `ExoEngine` (`DefaultLoadControl`, extractors, `Http` OkHttp) | `VlcEngine`.
+One player per screen, reused across zaps (`PlaybackController.start`).
+
+### 7.2 Requested item vs code, Media3 and devices
+
+| Requested | Finding | Tag | Proposal |
+|---|---|---|---|
+| `DualPlayerPool.kt`, warm neighbours | Needs a second provider stream. Plans limited to 1 connection would drop or refuse the live one. `XtreamClient.connections` already reads the limit; M3U has none | [ESTABLISHED] code, [PLAUSIBLE] provider behaviour | Build gated: one warm player, off unless a spare connection is reported |
+| Zap < 200 ms | Cold zap = connect + keyframe wait + `bufferForPlaybackMs` 1500 ms (`StreamTuning.startMs`), so a cold zap cannot meet it | [ESTABLISHED] | Target only for a warm hit; lower level-0 `startMs` to 500 ms for cold zaps |
+| "Adjacent channels" | ▲▼ walks `PlaybackQueue`. When opened from a game, the queue is alternative streams of that game | [ESTABLISHED] | Warm the next queue entry in the last zap direction |
+| Pre-buffer while browsing EPG | Same connection cost; players exist only in player screens | [ESTABLISHED] | Not in first pass |
+| No audio pops / black frame | `setKeepContentOnPlayerReset(true)` already holds the last frame on a reused player | [ESTABLISHED] | Warm swap must attach the new surface before releasing the old |
+| `LocalStreamProxy.kt` | ExoPlayer already uses OkHttp; a localhost proxy adds a copy and a failure point and offers nothing OkHttp can't | [PLAUSIBLE] | Don't build |
+| `SO_RCVBUF`/`SO_SNDBUF` 256 KB | Setting `SO_RCVBUF` replaces TCP receive autotuning (tcp(7)). If the window stays near 256 KB, a 200 ms path tops out near 10 Mbit/s. `SO_SNDBUF` does nothing for downloads | [PLAUSIBLE] (arithmetic; device `rmem` limits unknown) | Don't set |
+| DoH "bypasses throttling" | DoH encrypts the DNS lookup only; stream traffic and server IP stay visible to the ISP | [ESTABLISHED] | Optional opt-in DNS via OkHttp, only if DNS hijacking is seen |
+| Keep-alives | `Http.client` keeps 8 connections for 5 min; `steady` turns reuse off on purpose for bad streams | [ESTABLISHED] | Done |
+| `AdaptiveLoadControl.kt` | `DefaultLoadControl` thresholds are fixed at build; a custom `LoadControl` can vary them. An app cannot see TCP packet loss, only stalls and throughput | [ESTABLISHED] (1.6.1 source) | Wrapper driven by rebuffers: min 2.5 s, up to 15 s; byte cap unchanged |
+| min 2.5 s / start 500 ms | Lower than today's 8 s floor: faster start, more rebuffers on bursty IPTV | [PLAUSIBLE] | Ship with the adaptive raise, compare rebuffer counts |
+| Extractor flags | Both already set (`ExoEngine.extractors`) | [ESTABLISHED] | Done |
+| Custom TS demuxing | 8 load retries plus controller reconnect/failover exist; a demuxer fork must be kept in step with Media3 | [PLAUSIBLE] | Only if Diagnostics shows a specific parser error |
+| SurfaceView | Already used; Android views have no DOM | [ESTABLISHED] | Done |
+| Tunneling on | Already an opt-in setting. Black-screen switching and audio offset don't work while tunneled; support varies by device and stream | [ESTABLISHED] code | Keep opt-in, default off |
+| Force Tegra decoder names | Names in the request are not verified; hardware decoders already come first; Chromecast GTV is not Tegra | [UNCERTAIN] names | Don't hardcode; read the decoder name from Diagnostics |
+| AFR via `Display.Mode` | Built (§3.3) | [ESTABLISHED] | Done |
+| 4K60 stability | No app-side block found; needs a 4K60 stream on device | [UNKNOWN] | Measure |
+
+### 7.3 Phase 2 plan (after approval, each step its own small diff)
+1. Zap timer in Diagnostics: `play()` to `onFirstFrame`, per channel. Baseline on the Shield.
+2. Level-0 `startMs` 1500 → 500; test in `shared/src/test`.
+3. Rebuffer-driven adaptive `LoadControl` in `:core`.
+4. Gated warm player (`DualPlayerPool`), TV and phone; setting "Fast zap", off without a spare connection.
+5. Optional: DoH toggle.
+
+Owner choices: (a) accept the proposals above; (b) tunneling default on despite losing black-screen
+switching; (c) warm player even when the connection limit is unknown.
+
+### 7.4 Acceptance (measured, on the Shield and one non-Tegra device)
+Median and worst zap time, cold and warm, 20 zaps each; rebuffers per hour before/after;
+`dumpsys meminfo` with the warm player; no provider 403/429/458 with fast zap on.
+
+### 7.5 Owner preference, 2026-12-24 (overrides 7.2 and 7.3 where they differ)
+- Stay on a 4K/1080p stream and buffer behind live rather than switch early or hold the live edge.
+- The buffering and stream-switching behaviour is being built separately (stream quality work).
+  Phase 2 must not change `PlaybackController` switching, stall handling or rebuffer windows.
+- Step 2 (start buffer 500 ms) is for first play only; compare rebuffer counts and revert if worse.
+- Step 3 (adaptive `LoadControl`) waits until that work is merged, and never lowers its rebuffer windows.
