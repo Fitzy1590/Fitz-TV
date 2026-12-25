@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import androidx.tv.material3.Text
+import com.fitztv.ui.screens.focusRestorerCompat
 import com.fitztv.FitzApp
 import com.fitztv.data.Channel
 import com.fitztv.data.Game
@@ -598,7 +599,7 @@ private fun PlayerScreen(
             SidePanel("Live now") {
                 val fr = remember { FocusRequester() }
                 LaunchedEffect(Unit) { runCatching { fr.requestFocus() } }
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                LazyColumn(Modifier.focusRestorerCompat(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                     if (list.isEmpty()) item { Text("No other games are live right now", color = Neon.TextDim) }
                     itemsIndexed(list, key = { _, g -> g.id }) { i, g ->
                         NeonSurface(
@@ -635,7 +636,7 @@ private fun PlayerScreen(
                 val fr = remember { FocusRequester() }
                 val listState = rememberLazyListState(initialFirstVisibleItemIndex = (PlaybackQueue.index - 2).coerceAtLeast(0))
                 LaunchedEffect(Unit) { delay(50); runCatching { fr.requestFocus() } }
-                LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                LazyColumn(Modifier.focusRestorerCompat(), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                     itemsIndexed(q, key = { _, c -> c.id }) { i, c ->
                         val current = i == PlaybackQueue.index
                         NeonSurface(

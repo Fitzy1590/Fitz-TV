@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.Text
+import com.fitztv.ui.screens.focusRestorerCompat
 import com.fitztv.FitzApp
 import com.fitztv.data.Game
 import com.fitztv.data.GameState
@@ -433,7 +434,7 @@ private fun GamePicker(onPick: (Game) -> Unit, onRestore: ((List<Game>) -> Unit)
             Spacer(Modifier.height(8.dp))
         }
         if (list.isEmpty()) Text("No live or upcoming games", color = Neon.TextDim)
-        LazyColumn(Modifier.heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.heightIn(max = 460.dp).focusRestorerCompat(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(list.withIndex().toList(), key = { it.value.id }) { (i, g) ->
                 NeonSurface(onClick = { onPick(g) }, modifier = Modifier.fillMaxWidth().then(if (i == 0 && restore == null) Modifier.focusRequester(first) else Modifier), radius = 10.dp) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
