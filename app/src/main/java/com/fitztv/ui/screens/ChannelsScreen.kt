@@ -35,8 +35,7 @@ fun ChannelsScreen(channels: List<Channel>, sport: Sport?) {
     val now = System.currentTimeMillis()
     LazyVerticalGrid(
         columns = GridCells.Adaptive(240.dp),
-        modifier = Modifier.focusRestorerCompat(),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().focusRestorerCompat(),
         contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
