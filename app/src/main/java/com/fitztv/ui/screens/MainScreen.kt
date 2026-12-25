@@ -141,6 +141,7 @@ fun MainScreen(app: FitzApp) {
                         .groupBy { it.sport }.mapValues { (_, v) -> v.first().leagueLogo }
                 }
                 LazyRow(
+                    Modifier.focusRestorerCompat(),
                     contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

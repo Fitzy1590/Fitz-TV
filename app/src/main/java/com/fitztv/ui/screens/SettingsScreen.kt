@@ -97,7 +97,7 @@ fun SettingsScreen(app: FitzApp) {
     }
 
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().focusRestorerCompat(),
         contentPadding = PaddingValues(bottom = 60.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -320,6 +320,7 @@ fun SettingsScreen(app: FitzApp) {
         item { SectionTitle("Sports shown") }
         item {
             androidx.compose.foundation.lazy.LazyRow(
+                Modifier.focusRestorerCompat(),
                 contentPadding = PaddingValues(horizontal = 48.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {

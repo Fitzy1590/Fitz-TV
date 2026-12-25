@@ -1,6 +1,7 @@
 package com.fitztv.pairing
 
 import java.io.BufferedReader
+import java.io.IOException
 import java.io.InputStreamReader
 import java.io.OutputStream
 import java.net.Inet4Address
@@ -10,6 +11,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
 import java.security.SecureRandom
+import java.util.concurrent.Semaphore
 import kotlin.concurrent.thread
 
 /**
@@ -32,10 +34,12 @@ class PairingServer(
             .getOrElse { ServerSocket(0) }
         server = ss
         running = true
+        val slots = Semaphore(4) // one phone needs one or two; more is someone hammering the port
         thread(name = "pairing", isDaemon = true) {
             while (running) {
                 val client = runCatching { ss.accept() }.getOrNull() ?: break
-                thread(isDaemon = true) { runCatching { handle(client) }; runCatching { client.close() } }
+                if (!slots.tryAcquire()) { runCatching { client.close() }; continue }
+                thread(isDaemon = true) { runCatching { handle(client) }; runCatching { client.close() }; slots.release() }
             }
         }
         return "http://$ip:${ss.localPort}/?t=$token"
@@ -49,14 +53,14 @@ class PairingServer(
     private fun handle(sock: Socket) {
         sock.soTimeout = 15_000
         val reader = BufferedReader(InputStreamReader(sock.getInputStream(), Charsets.UTF_8))
-        val requestLine = reader.readLine() ?: return
+        val requestLine = reader.boundedLine() ?: return
         val parts = requestLine.split(' ')
         if (parts.size < 2) return
         val method = parts[0]
         val target = parts[1]
         var length = 0
-        while (true) {
-            val h = reader.readLine() ?: break
+        for (i in 1..100) {
+            val h = reader.boundedLine() ?: break
             if (h.isEmpty()) break
             if (h.startsWith("Content-Length:", true)) length = h.substringAfter(':').trim().toIntOrNull() ?: 0
         }
@@ -84,6 +88,18 @@ class PairingServer(
             else respond(out, 200, page("Couldn't add that", "<p class=err>${esc(error)}</p>") + form(token))
         }
         respond(out, 200, page("Fitz TV setup", "") + form(token))
+    }
+
+    /** readLine() with a cap: an endless line from someone on the LAN would otherwise fill the heap. */
+    private fun BufferedReader.boundedLine(max: Int = 4_096): String? {
+        val line = StringBuilder()
+        while (true) {
+            val c = read()
+            if (c < 0) return line.toString().takeIf { it.isNotEmpty() }
+            if (c == '\n'.code) return line.toString().removeSuffix("\r")
+            if (line.length >= max) throw IOException("line too long")
+            line.append(c.toChar())
+        }
     }
 
     private fun respond(out: OutputStream, code: Int, body: String) {

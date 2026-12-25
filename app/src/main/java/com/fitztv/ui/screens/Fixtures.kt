@@ -103,7 +103,7 @@ fun FixturesScreen(
             return@Column
         }
         LazyVerticalGrid(
-            GridCells.Fixed(2), Modifier.fillMaxSize(),
+            GridCells.Fixed(2), Modifier.fillMaxSize().focusRestorerCompat(),
             contentPadding = PaddingValues(start = 48.dp, end = 48.dp, bottom = 48.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -241,7 +241,7 @@ fun LeagueHub(league: String, settings: AppSettings, onDismiss: () -> Unit, onGa
                 0, 1 -> {
                     val list = if (tab == 0) upcoming else results
                     if (list.isEmpty()) EmptyHint(if (tab == 0) "No fixtures this week" else "No recent results", "The guide covers the next 8 days and the last week.")
-                    LazyVerticalGrid(GridCells.Adaptive(320.dp), contentPadding = PaddingValues(start = 48.dp, end = 48.dp, bottom = 48.dp),
+                    LazyVerticalGrid(GridCells.Adaptive(320.dp), Modifier.focusRestorerCompat(), contentPadding = PaddingValues(start = 48.dp, end = 48.dp, bottom = 48.dp),
                         horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                         items(list, key = { it.id }) { g ->
                             PosterCard(g, zone, settings.use24h, onClick = { if (g.gameState == GameState.FINAL) onReplay(g) else onGame(g) }, onLongClick = { onPick(g) }, favourite = settings.isFavourite(g))

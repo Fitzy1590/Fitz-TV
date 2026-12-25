@@ -18,3 +18,4 @@ paths: ["app/src/main/java/**/*.kt"]
 - Initial focus: each screen/dialog requests focus on its first meaningful element
   (`LaunchedEffect { runCatching { requester.requestFocus() } }`).
 - Overscan-safe: 48dp horizontal page padding; text ≥ 12sp; tabular figures for scores/times.
+- Skills: `compose-focus-navigation`, `jetpack-compose-performance`, `compose-expert` (`references/tv-compose.md`).

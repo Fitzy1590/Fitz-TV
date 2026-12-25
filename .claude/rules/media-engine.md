@@ -18,3 +18,5 @@ paths: ["core/src/main/java/com/fitztv/player/**/*.kt", "shared/src/main/java/co
 - Refresh rate: `setVideoChangeFrameRateStrategy(ONLY_IF_SEAMLESS)` plus `PlayerActivity.matchDisplayMode`
   (`preferredDisplayModeId`, same resolution, integer multiple ≤ 2). Off in multiview.
 - Lifecycle: release every engine in `onStop`; never keep a player across configuration changes.
+- Skills: `media3-live-streaming`, `media3-bandwidth-abr`, `media3-lifecycle-state`. They target Media3 1.10.1;
+  this project is on 1.6.1, so check an API exists before using it, and this file wins over them.

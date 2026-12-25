@@ -80,6 +80,7 @@ private fun GamesGuide(
 
     Column(Modifier.fillMaxSize()) {
         LazyRow(
+            Modifier.focusRestorerCompat(),
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
