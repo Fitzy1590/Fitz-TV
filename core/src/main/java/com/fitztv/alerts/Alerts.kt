@@ -93,11 +93,12 @@ class Alerts(private val app: Application, private val repo: Repository, private
             // Score alerts for favourite teams.
             val prev = lastScores[g.id]
             val cur = g.awayScore to g.homeScore
-            if (fav && prev != null && prev != cur && g.home.isNotBlank()) {
-                val scorer = when {
-                    (cur.second?.toIntOrNull() ?: 0) > (prev.second?.toIntOrNull() ?: 0) -> g.homeShort.ifBlank { g.home }
-                    else -> g.awayShort.ifBlank { g.away }
-                }
+            // Only a score going up: not the first "0" appearing, nor a feed correcting itself downwards.
+            fun up(now: String?, was: String?) = (now?.toIntOrNull() ?: 0) > (was?.toIntOrNull() ?: 0)
+            val awayUp = prev != null && up(cur.first, prev.first)
+            val homeUp = prev != null && up(cur.second, prev.second)
+            if (fav && (awayUp || homeUp) && g.home.isNotBlank()) {
+                val scorer = if (homeUp) g.homeShort.ifBlank { g.home } else g.awayShort.ifBlank { g.away }
                 if (g.sport == Sport.SOCCER || g.sport == Sport.AFL || g.sport == Sport.NFL) {
                     emitAlways(AppAlert(AppAlert.Kind.SCORE, "$scorer score · ${g.awayShort} ${cur.first}–${cur.second} ${g.homeShort} · ${g.statusText}", g))
                 }

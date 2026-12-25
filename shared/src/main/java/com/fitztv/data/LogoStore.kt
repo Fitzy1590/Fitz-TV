@@ -92,13 +92,15 @@ class LogoStore(platform: Platform) {
         val alias = TeamAliases.of(name)
         val query = alias?.team ?: name
         val url = "https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=" + URLEncoder.encode(query, "UTF-8")
-        val team = runCatching {
+        val answer = runCatching {
             Http.throttleSportsDb()
             val root = json.parseToJsonElement(Http.getString(url, "FitzTV")) as? JsonObject
             val teams = (root?.get("teams") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
             if (alias == null) teams.firstOrNull()
             else teams.firstOrNull { (it["strSport"] as? JsonPrimitive)?.content.equals(alias.tsdbSport, true) }
-        }.getOrNull()
+        }
+        if (answer.isFailure) return // offline / rate limited: try again next time, not in a week
+        val team = answer.getOrNull()
         fun str(k: String) = (team?.get(k) as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.startsWith("http") }
         val k = key(name)
         val badge = listOf("strBadge", "strTeamBadge", "strLogo").firstNotNullOfOrNull { str(it) }
@@ -112,8 +114,7 @@ class LogoStore(platform: Platform) {
 
     fun save() {
         runCatching {
-            file.parentFile?.mkdirs()
-            file.writeText(json.encodeToString(LogoFile(logos.toMap(), misses.toMap(), art.toMap(), artChecked.toMap())))
+            file.writeAtomic(json.encodeToString(LogoFile(logos.toMap(), misses.toMap(), art.toMap(), artChecked.toMap())))
         }
     }
 }

@@ -49,7 +49,7 @@ class StreamProbe(platform: Platform) {
     }
 
     fun save() {
-        runCatching { file.parentFile?.mkdirs(); file.writeText(json.encodeToString(known.toMap())) }
+        runCatching { file.writeAtomic(json.encodeToString(known.toMap())) }
     }
 
     fun record(channel: Channel, height: Int, fps: Float) {

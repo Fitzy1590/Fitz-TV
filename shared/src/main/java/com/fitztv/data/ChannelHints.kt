@@ -42,7 +42,7 @@ class ChannelHints(platform: Platform) {
     fun addWatch(game: Game, c: Channel, seconds: Int) {
         if (seconds <= 0 || c.group.isBlank()) return
         learner.add(scopes(game), catKey(c), seconds.toDouble())
-        runCatching { catFile.parentFile?.mkdirs(); catFile.writeText(json.encodeToString<Map<String, Map<String, CategoryLearner.Stat>>>(learner.snapshot())) }
+        runCatching { catFile.writeAtomic(json.encodeToString<Map<String, Map<String, CategoryLearner.Stat>>>(learner.snapshot())) }
     }
 
     /** Preference 0..4 for each channel's category, from what you have watched for this league. */
@@ -51,7 +51,7 @@ class ChannelHints(platform: Platform) {
         return channels.associate { it.id to learner.level(sc, catKey(it)) }
     }
 
-    private fun save() = runCatching { file.parentFile?.mkdirs(); file.writeText(json.encodeToString<Map<String, Map<String, Hint>>>(data.mapValues { it.value.toMap() })) }
+    private fun save() = runCatching { file.writeAtomic(json.encodeToString<Map<String, Map<String, Hint>>>(data.mapValues { it.value.toMap() })) }
 
     private val clubWords = setOf("fc", "afc", "sc", "cf", "football", "club", "the", "women", "w")
     private fun team(name: String) = Text.norm(name).trim().split(' ').filter { it.isNotEmpty() && it !in clubWords }.joinToString(" ")
