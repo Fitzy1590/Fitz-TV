@@ -28,8 +28,8 @@ class ArtStore(platform: Platform) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     /** game id -> thumbnail url ("" = looked, none). */
     private val thumbs = ConcurrentHashMap<String, String>()
-    /** "leagueId|date" -> fetched at. */
-    private val fetched = ConcurrentHashMap<String, Long>()
+    /** "leagueId|date" -> (fetched at, events). Only answered requests are kept. */
+    private val fetched = ConcurrentHashMap<String, Pair<Long, List<Triple<String, Long?, String>>>>()
     private val _version = MutableStateFlow(0)
     /** Bumps when new artwork arrives, so screens can refresh. */
     val version: StateFlow<Int> = _version
@@ -44,7 +44,7 @@ class ArtStore(platform: Platform) {
         file.parentFile?.mkdirs()
         // Keep the cache small: drop entries for games long gone is not possible by id alone, so cap size.
         if (thumbs.size > 3000) thumbs.keys.take(thumbs.size - 3000).forEach { thumbs.remove(it) }
-        file.writeText(json.encodeToString(thumbs.toMap()))
+        file.writeAtomic(json.encodeToString(thumbs.toMap()))
     }
 
     private fun core(name: String) = Text.norm(name).trim().split(' ')
@@ -62,7 +62,8 @@ class ArtStore(platform: Platform) {
         for ((leagueName, gs) in byLeague) {
             val id = Leagues.byName(leagueName)?.artLeagueId ?: continue
             val dates = gs.map { Instant.ofEpochMilli(it.startUtcMillis).atZone(ZoneOffset.UTC).toLocalDate() }.toSet()
-            val events = dates.flatMap { d -> day(id, d) }
+            val days = dates.map { d -> day(id, d) }
+            val events = days.filterNotNull().flatten()
             for (g in gs) {
                 val hk = TeamKeys.of(g.home, g.homeShort, g.sport)
                 val ak = TeamKeys.of(g.away, g.awayShort, g.sport)
@@ -70,6 +71,7 @@ class ArtStore(platform: Platform) {
                     TeamKeys.mentioned(teams, hk) && TeamKeys.mentioned(teams, ak) &&
                         (ts == null || Math.abs(ts - g.startUtcMillis) < 20 * 3_600_000L)
                 }
+                if (match == null && days.any { it == null }) continue
                 thumbs[g.id] = match?.third.orEmpty()
                 changed = true
             }
@@ -78,14 +80,13 @@ class ArtStore(platform: Platform) {
     }
 
     /** (normalised "home away", start millis, thumb url) for one league-day. */
-    private fun day(id: String, d: LocalDate): List<Triple<String, Long?, String>> {
+    private fun day(id: String, d: LocalDate): List<Triple<String, Long?, String>>? {
         val key = "$id|$d"
-        if (fetched[key]?.let { System.currentTimeMillis() - it < 6 * 3_600_000L } == true) return emptyList()
-        fetched[key] = System.currentTimeMillis()
+        fetched[key]?.takeIf { System.currentTimeMillis() - it.first < 6 * 3_600_000L }?.let { return it.second }
         Http.throttleSportsDb()
         val root = runCatching {
             json.parseToJsonElement(Http.getString("https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=$d&l=$id", "FitzTV")) as? JsonObject
-        }.getOrNull() ?: return emptyList()
+        }.getOrNull() ?: return null
         return (root["events"] as? JsonArray).orEmpty().mapNotNull { el ->
             val e = el as? JsonObject ?: return@mapNotNull null
             fun s(k: String) = (e[k] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
@@ -93,6 +94,6 @@ class ArtStore(platform: Platform) {
             val teams = Text.norm("${s("strHomeTeam").orEmpty()} ${s("strAwayTeam").orEmpty()}")
             val ts = s("strTimestamp")?.let { runCatching { java.time.LocalDateTime.parse(it.removeSuffix("Z").substringBefore('+')).toInstant(ZoneOffset.UTC).toEpochMilli() }.getOrNull() }
             Triple(teams, ts, thumb)
-        }
+        }.also { fetched[key] = System.currentTimeMillis() to it }
     }
 }

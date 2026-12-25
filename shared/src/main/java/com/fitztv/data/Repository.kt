@@ -27,8 +27,10 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
@@ -668,15 +670,16 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
     fun nowPlaying(channel: Channel, at: Long = System.currentTimeMillis()): EpgProgram? =
         channel.epgId?.let { id -> _epg.value[id]?.firstOrNull { at in it.startMillis until it.stopMillis } }
 
+    @OptIn(ExperimentalSerializationApi::class)
     private inline fun <reified T> read(name: String): Cache<T>? = runCatching {
-        json.decodeFromString<Cache<T>>(File(dir, "$name.json").readText())
+        File(dir, "$name.json").inputStream().buffered().use { json.decodeFromStream<Cache<T>>(it) }
     }.getOrNull()
 
+    @OptIn(ExperimentalSerializationApi::class)
     private inline fun <reified T> write(name: String, cache: Cache<T>) {
         runCatching {
-            val tmp = File(dir, "$name.json.tmp")
-            tmp.writeText(json.encodeToString(cache))
-            tmp.renameTo(File(dir, "$name.json"))
+            // Streamed: the guide cache is large, so don't build it as one String first.
+            File(dir, "$name.json").writeAtomic { json.encodeToStream(cache, it) }
         }
     }
 }

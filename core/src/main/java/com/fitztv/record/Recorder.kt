@@ -17,6 +17,7 @@ import com.fitztv.FitzApp
 import com.fitztv.data.Channel
 import com.fitztv.data.Game
 import com.fitztv.data.Http
+import com.fitztv.data.writeAtomic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -69,7 +70,7 @@ object Recorder {
     @Synchronized
     private fun save(update: (List<Recording>) -> List<Recording>) {
         _recordings.value = update(_recordings.value)
-        runCatching { index.writeText(json.encodeToString(_recordings.value)) }
+        runCatching { index.writeAtomic(json.encodeToString(_recordings.value)) }
     }
 
     fun update(id: String, f: (Recording) -> Recording) = save { l -> l.map { if (it.id == id) f(it) else it } }
