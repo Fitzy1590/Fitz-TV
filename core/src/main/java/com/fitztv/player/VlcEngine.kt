@@ -36,6 +36,7 @@ class VlcEngine(context: Context, private val settings: AppSettings, private val
     private var attached = false
     private var pending: String? = null
     private var url: String? = null
+    private var volume = 1f
 
     init {
         layout.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
@@ -85,10 +86,7 @@ class VlcEngine(context: Context, private val settings: AppSettings, private val
         }
         mp.media = media
         media.release()
-        if (settings.audioBoostDb > 0) {
-            // VLC volume goes to 200%; convert the dB boost to a percentage.
-            mp.volume = (100 * Math.pow(10.0, settings.audioBoostDb / 20.0)).toInt().coerceAtMost(200)
-        }
+        applyVolume()
         mp.play()
     }
 
@@ -110,7 +108,13 @@ class VlcEngine(context: Context, private val settings: AppSettings, private val
         seekable = mp.isSeekable, live = mp.length <= 0,
     )
 
-    override fun setVolume(volume: Float) { mp.volume = (volume * 100).toInt() }
+    override fun setVolume(volume: Float) { this.volume = volume; applyVolume() }
+
+    // VLC volume goes to 200%; the dB boost scales it, so a muted window stays muted after a reconnect.
+    private fun applyVolume() {
+        val boost = if (settings.audioBoostDb > 0) Math.pow(10.0, settings.audioBoostDb / 20.0).coerceAtMost(2.0) else 1.0
+        mp.volume = (volume * 100 * boost).toInt()
+    }
 
     // libVLC: positive delay = audio later, in microseconds.
     override fun setAudioOffsetMs(ms: Int) { runCatching { mp.setAudioDelay(ms * 1000L) } }

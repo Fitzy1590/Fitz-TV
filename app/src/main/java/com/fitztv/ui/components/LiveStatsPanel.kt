@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,15 +56,16 @@ fun LiveStatsPanel(
     var stats by remember(game.id) { mutableStateOf<LiveStats?>(null) }
     var loading by remember(game.id) { mutableStateOf(true) }
     var failure by remember(game.id) { mutableStateOf<String?>(null) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(game.id) {
-        while (true) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { while (true) {
             val got = withContext(Dispatchers.IO) { StatsClient.fetch(game) }
             got?.let { stats = it }
             failure = if (got == null) StatsClient.lastError else null
             loading = false
             // Keep the last good stats on screen; retry a failed load quickly.
             delay(if (got == null) 6_000 else if (stats?.live != false) 15_000 else 60_000)
-        }
+        } }
     }
 
     // Full-height, see-through side panel: the game keeps playing and stays visible behind it.

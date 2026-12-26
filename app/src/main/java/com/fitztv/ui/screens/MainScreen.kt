@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -82,13 +83,14 @@ fun MainScreen(app: FitzApp) {
             now = System.currentTimeMillis()
         }
     }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(section) {
         // Keep live scores fresh only while the user is looking at them.
-        while (section == Section.HOME || section == Section.GUIDE) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { while (section == Section.HOME || section == Section.GUIDE) {
             repo.refreshLiveScores()
             scope.launch { repo.refreshChannelListIfStale() }
             delay(30_000)
-        }
+        } }
     }
 
     val playGame: (Game) -> Unit = { game ->
