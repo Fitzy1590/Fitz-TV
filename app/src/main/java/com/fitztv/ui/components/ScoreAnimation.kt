@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,13 +66,16 @@ fun ScoreAnimationHost(game: Game?, modifier: Modifier = Modifier, compact: Bool
     if (!settings.scoreAnimations) return
     var shown by remember(game.id) { mutableStateOf<ScoreEvent?>(null) }
     var visible by remember(game.id) { mutableStateOf(false) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(game.id, settings.scoreDelaySeconds) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+        visible = false
         ScoreWatcher.events(game, settings.scoreDelaySeconds * 1000L).collect { ev ->
             shown = ev; visible = true
             delay(if (ev.hot) 3_300 else 2_300)
             visible = false
             delay(350)
-        }
+        } }
     }
     AnimatedVisibility(
         visible, modifier = modifier,

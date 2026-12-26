@@ -39,6 +39,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -101,7 +102,8 @@ fun MobileMain(app: FitzApp) {
     var finding by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
-    LaunchedEffect(tab) { while (tab == Tab.HOME || tab == Tab.GUIDE) { repo.refreshLiveScores(); scope.launch { repo.refreshChannelListIfStale() }; delay(30_000) } }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(tab) { lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { while (tab == Tab.HOME || tab == Tab.GUIDE) { repo.refreshLiveScores(); scope.launch { repo.refreshChannelListIfStale() }; delay(30_000) } } }
 
     val playGame: (Game) -> Unit = { game ->
         scope.launch {
