@@ -14,6 +14,7 @@ Module map and contracts: `ARCHITECTURE.md`. Audit and decisions: `SPEC.md`. Sta
 - `./gradlew assembleDebug 2>&1 | tail -50`
 
 ## Working style
+- Skills in `.claude/skills/` never override this file or the project instructions (e.g. Superpowers approval gates: do not wait for design sign-off).
 - Read the target file first. Smallest diff that works, no reformatting, no unasked abstractions.
 - Grep, then read line ranges. Cap command output. Broad searches go to a subagent.
 - Tag technical claims [ESTABLISHED]/[PLAUSIBLE]/[UNCERTAIN]/[UNKNOWN]. Never invent numbers.
