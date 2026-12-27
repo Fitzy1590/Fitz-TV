@@ -1,7 +1,7 @@
 # Fitz TV — technical spec and audit (Android TV / phone)
 
 Audit date: 2026-12-14, `main` at `7c3e161`. Scope: `:app` (TV), `:mobile`, `:core`, `:shared`.
-`windows/` and `:desktop` are out of scope (see `windows/SPEC.md`).
+`windows/` and `:desktop` are out of scope (see `windows/SPEC.md`). Latest audit: §8.
 
 Tags: [ESTABLISHED] read in this repo or in pinned upstream source · [PLAUSIBLE] inference, reason
 given · [UNCERTAIN] verify before acting · [UNKNOWN] not determinable here.
@@ -119,8 +119,8 @@ given · [UNCERTAIN] verify before acting · [UNKNOWN] not determinable here.
 - [ESTABLISHED] `Diagnostics` missed `host/user/pass/id` URLs. Fixed, tested.
 - [PLAUSIBLE] HLS recording re-appended segments when a playlist listed more than 200 (from code
   reading). Fixed in `Recorder`, not run.
-- [ESTABLISHED] CI runs `:core:testReleaseUnitTest` only, and `core/src/test` does not exist, so
-  `shared/src/test` never runs in CI. Owner fix in `build.yml`: add `:shared:test`.
+- [ESTABLISHED] `build.yml` runs `:core:testReleaseUnitTest` only, and `core/src/test` does not exist.
+  Corrected 2026-12-26: `windows.yml` does run `:shared:test`, but nothing holds the release for it (§8.3).
 
 ## 7. Zero-buffer overhaul blueprint (2026-12-24, awaiting owner approval)
 
@@ -192,3 +192,55 @@ Median and worst zap time, cold and warm, 20 zaps each; rebuffers per hour befor
   further, against §7.5.
 - [PLAUSIBLE] Little effect on live MPEG-TS: the server sends at about real time, so only the pauses
   that fall behind live add buffer. HLS is limited by the playlist window.
+
+## 8. Audit 2026-12-26 (`main` at `d073290`, build-181; no app code changed)
+
+The request's placeholders were empty; the repo's own values apply: Fitz TV, `com.fitztv`, Kotlin 2.1 / Compose TV 1.0.0 /
+Media3 1.6.1 / libVLC 3.6.2. Everything below was found by reading code. Nothing was run on a device.
+
+### 8.1 Faults to fix (no design choice needed)
+| # | Fault | Evidence | Tag | Fix |
+|---|---|---|---|---|
+| F1 | TV player: with the Stats panel open, Back leaves the game instead of closing Stats | `BackHandler` in `PlayerActivity.kt` is enabled only when `ov.panel != NONE`; Stats is `ov.stats` | [ESTABLISHED] | Close Stats first (1 to 2 lines) |
+| F2 | TV guide grid: the red now line stops moving | `GridGuide.kt:65` creates `nowTick` without `remember`. The loop keeps writing to the first state object; after the first update the screen reads a newer one | [ESTABLISHED] code, [PLAUSIBLE] on screen | Wrap in `remember` |
+| F3 | Same grid: the now line is hidden behind the programme on air | It is the first child in the `Box`, so programme cells draw over it | [ESTABLISHED] order, [PLAUSIBLE] on screen | Draw it last |
+| F4 | Lint can't fail a build | `abortOnError = false` in `app`, `mobile`, `core`, though the rules say lint "must pass". Lint has a check for F2's mistake (`UnrememberedMutableState`) | [ESTABLISHED] | `abortOnError = true` plus a baseline for existing findings |
+| F5 | Scheduled recordings on Android 12+ may stop after about 10 minutes | `RecordWorker` swallows a failed `setForeground`. Android 12+ limits foreground starts from the background, and an ordinary worker has about 10 minutes. The Shield (Android 11) is not affected | [PLAUSIBLE] | Report the failure and mark the recording; test on the phone |
+| F6 | Cancelled work carries on for a step | `runCatching` around suspend calls, e.g. `Repository.kt:182, 524, 546`, `Alerts.kt:73`, `LiveScoresDream.kt:67` | [ESTABLISHED] pattern, [PLAUSIBLE] effect | Rethrow `CancellationException` |
+| F7 | Small file writes on the main thread during playback | `PlaybackController.flushWatch` every 60 s and `hints.record` write JSON in the player's scope | [ESTABLISHED] | Move the write to `Dispatchers.IO` |
+| F8 | Stale text | Settings says "plain neon background" and that the guide is built "once a day"; `README.md` still describes a "neon purple interface" and, in its features list, OK opening live stats | [ESTABLISHED] | Correct the text |
+
+### 8.2 Design choices (vote in `VOTING_CARD.html`)
+1. Player controls: 10 to 12 buttons in one sideways-scrolling row, plus an audio sync row (`TransportBar`).
+2. TV guide grid: F2/F3 only, or also a detail strip for the highlighted programme.
+3. Settings: one flat list of 38 rows (`SettingsScreen.kt`).
+4. Score alerts on TV: the home banner takes focus (`AlertBanner`), and in the player OK is taken over for 12 s
+   (`PlayerActivity.dispatchKeyEvent`), so a press meant for something else changes the game.
+5. Colours: keep the 8 themes, or add the slate and cyan palette from the owner's preferences as a ninth.
+6. Phone setup page (`PairingServer.page`): still the old purple-to-pink gradient, against the style rules.
+
+### 8.3 Release safety (owner edit, `.github/workflows` is agent-denied)
+- [ESTABLISHED] Still open from §3.6: every push to any branch publishes the latest release.
+- [ESTABLISHED] `:shared:test` runs in `windows.yml`, a separate workflow, so a failing test does not stop `build.yml` publishing.
+- Proposed `build.yml` change: build step `./gradlew --no-daemon :shared:test :core:testReleaseUnitTest assembleRelease`, and
+  `if: github.ref == 'refs/heads/main'` on "Publish release". Feature branches then build without reaching devices.
+
+### 8.4 Token rules: what was taken from the requested repos
+Read in full before use. Sizes are characters divided by 4, not a tokenizer count.
+
+| Repo (commit) | Result |
+|---|---|
+| `leogallego/claude-skills-tokens` (`f1cb4d0`) | `token-hygiene` added (Apache-2.0, read-only checks). `token-optimizer` skipped: it starts five or six subagents. Path-scoped rules and a short `CLAUDE.md` applied |
+| `BKproduct/claude-code-skills` (`e417c13`) | Not copied: the skills are marked "Proprietary" and there is no licence file. The general ideas (index-style `CLAUDE.md`, what to keep when compacting, narrow command output) are written in our own words |
+| `valorisa/Claude-Skills` (`698e8ed`) | `rescue-tokens` skipped: it switches models, clears context and refuses requests without asking, and bans confidence notes, which the owner requires. Its 90% figure is its author's own claim about reply length |
+| `KINGSTAR-OMEGA/claude-token-optimizer` (`b197b0e`) | Skipped: it bans plain-language replies (JSON only) and `grep`, stops for approval on each large task and hardcodes Flutter commands |
+| `HermeticOrmus/token-optimization-skills` (`afe3156`) | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70` set. `MAX_THINKING_TOKENS` not set: adaptive-reasoning models ignore nonzero budgets ([costs](https://code.claude.com/docs/en/costs)); use `/effort` |
+| `mattpocock/skills` (`688f28b`) | Three were already installed (PR 29); nothing else needed for an audit |
+| `anthropics/skills`, `vercel-labs/agent-skills`, `vercel-labs/agent-browser` | Skipped: web, React and Office skills, and a browser CLI to install. This is a Kotlin app and Playwright is already available |
+
+Model tiers are already in `.claude/settings.json`: `opusplan` (Opus plans, Sonnet edits) and Haiku subagents. They apply to
+Claude Code sessions started in this repo; a cloud project thread keeps the model it was started with [PLAUSIBLE].
+
+### 8.5 Checks for this audit
+- `:shared:test`: 61 tests, 0 failures (copy of `:shared` with a shared-only Gradle settings file, exit 0).
+- Not run: `assembleDebug`, `testDebugUnitTest`, `lintDebug` (no Android SDK here). Build-181 is the last green Android build.

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Fitz TV voting card</title>
+<meta name="claude:search" content="A voting card with drawn mockups of a sports TV app: player controls, TV guide grid, settings, score alerts, colour theme and phone setup page. The reader picks one option per question, ticks fixes and copies the result as text. Dark stadium look with teal accents; a design ballot or options board.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Saira:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#070b0f;--bg2:#0c1218;--sf:#0f161d;--hi:#18222c;--ac:#00e5c3;--soft:#0a3a34;--live:#e5484d;--tx:#e6f4f4;--dim:#a0b3b6;--faint:#7d9094;--line:#1e2a33}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+h1,h2,h3,.c{font-family:"Saira Condensed","Arial Narrow",sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(36px,6vw,52px);font-weight:700}h2{font-size:clamp(27px,4vw,34px);font-weight:700}h3{font-size:21px;font-weight:600}
+p{margin:0;max-width:68ch}
+.w{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+header{background:linear-gradient(115deg,#0d2c4f 0 54%,#6d1626 54.1%)}
+header .w{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px;align-items:center;padding-block:40px}
+header p{margin-top:14px;font-size:17px}
+section{padding-block:44px;border-top:1px solid var(--line)}
+section:nth-of-type(even){background:var(--bg2)}
+.why{color:var(--dim);margin:8px 0 20px}
+.ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px;border:0;padding:0;margin:0}
+.op{display:flex;flex-direction:column;gap:12px;background:var(--sf);border:2px solid var(--line);border-radius:14px;padding:12px;cursor:pointer}
+.op:has(input:checked){border-color:var(--ac);background:var(--hi)}
+.op:has(input:focus-visible),.fx:has(input:focus-visible){outline:3px solid var(--tx);outline-offset:2px}
+.op .hd{display:flex;gap:10px;align-items:center;min-height:44px}
+input[type=radio],input[type=checkbox]{accent-color:var(--ac);width:22px;height:22px;flex:none;margin:0}
+.rec{margin-left:auto;background:var(--ac);color:#04211d;font-size:13px;font-weight:600;border-radius:4px;padding:2px 8px;flex:none}
+.op p{font-size:15px;color:var(--dim)}
+.fx{display:grid;grid-template-columns:22px minmax(0,1fr);gap:14px;padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.fx p{color:var(--dim);font-size:15px}.fx b{font-weight:600}
+.fxs{columns:2 420px;column-gap:48px}.fx{break-inside:avoid}
+.bar{position:fixed;inset:auto 0 0;background:var(--hi);border-top:1px solid var(--line);z-index:5}
+.bar .w{display:flex;gap:14px;align-items:center;padding-block:12px}
+.bar output{flex:1;font-size:14px;color:var(--tx);overflow-wrap:anywhere}
+button{font:600 16px Saira,sans-serif;background:var(--ac);color:#04211d;border:0;border-radius:8px;min-height:44px;padding:0 20px;cursor:pointer;flex:none}
+button:focus-visible{outline:3px solid var(--tx);outline-offset:2px}
+.note{color:var(--faint);font-size:14px;margin-top:16px}
+
+/* mock screens: 1u = 1/440 of the frame width */
+.tv{container-type:inline-size;border-radius:10px;overflow:hidden;border:1px solid #2a3944;background:#000;aspect-ratio:16/9;position:relative}
+.ph{container-type:inline-size;width:min(100%,250px);margin:auto;border-radius:26px;overflow:hidden;border:5px solid #26323c;background:#000;aspect-ratio:9/15;position:relative}
+.m{--u:calc(100cqw/440);position:absolute;inset:0;font-size:calc(14*var(--u));line-height:1.25;color:var(--tx)}
+.ph .m{--u:calc(100cqw/240)}
+.m *{overflow-wrap:normal}
+.m svg.f{position:absolute;inset:0;width:100%;height:100%}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:calc(4*var(--u));background:var(--sf);border:1px solid var(--line);border-radius:calc(6*var(--u));padding:calc(5*var(--u)) calc(9*var(--u));white-space:nowrap}
+.fo{outline:calc(2.5*var(--u)) solid var(--ac);background:var(--hi)}
+.row{display:flex;gap:calc(6*var(--u));align-items:center}
+.d{color:var(--dim)}.l{color:#ff7a7e}
+.scr{position:absolute;inset:auto 0 0;padding:calc(40*var(--u)) calc(18*var(--u)) calc(14*var(--u));background:linear-gradient(transparent,#070b0ff0 38%,#070b0f);display:grid;gap:calc(9*var(--u))}
+.tl{height:calc(5*var(--u));border-radius:9px;background:#2a3944;position:relative}.tl i{position:absolute;inset:0 12% 0 0;background:var(--ac);border-radius:9px}
+.pill{position:absolute;left:calc(18*var(--u));top:calc(14*var(--u));background:#070b0fd9;border-radius:calc(7*var(--u));padding:calc(5*var(--u)) calc(10*var(--u));font-weight:600;white-space:nowrap}
+.pill i{display:inline-block;width:calc(4*var(--u));height:calc(12*var(--u));border-radius:2px;margin-right:calc(5*var(--u));vertical-align:-10%}
+.pg{position:absolute;inset:0;background:var(--bg);padding:calc(14*var(--u)) calc(16*var(--u))}
+.g{position:absolute;border:1px solid var(--line);background:var(--sf);border-radius:calc(5*var(--u));padding:calc(5*var(--u)) calc(7*var(--u));overflow:hidden;white-space:nowrap;text-overflow:ellipsis;height:calc(34*var(--u))}
+.now{position:absolute;width:calc(2.5*var(--u));background:var(--live)}
+.st{border:1px solid var(--line);background:var(--sf);border-radius:calc(7*var(--u));padding:calc(6*var(--u)) calc(11*var(--u));margin-bottom:calc(6*var(--u));display:flex;justify-content:space-between;gap:calc(8*var(--u));white-space:nowrap;overflow:hidden}
+.toast{position:absolute;background:#0c1218f5;border:1px solid var(--line);border-radius:calc(8*var(--u));padding:calc(8*var(--u)) calc(12*var(--u));white-space:nowrap}
+.pos{position:relative;aspect-ratio:16/9;border-radius:calc(7*var(--u));overflow:hidden;display:flex;align-items:center;justify-content:space-around;font:700 calc(22*var(--u)) "Saira Condensed",sans-serif;color:#fff}
+.in{border:1px solid;border-radius:calc(8*var(--u));padding:calc(8*var(--u)) calc(10*var(--u));margin:calc(3*var(--u)) 0 calc(9*var(--u))}
+@media(max-width:760px){header .w{grid-template-columns:minmax(0,1fr);padding-block:28px}.bar output{font-size:13px}}
+</style></head><body>
+<header><div class="w"><div>
+<h1>Fitz TV: pick what gets built next</h1>
+<p>Six design choices and eight fixes from the 26 December audit of build 181. The recommended options are already picked. Change what you like, then press Copy votes and paste the result into the chat.</p></div>
+<div class="tv"><div class="m" id="hero"></div></div></div></header>
+<main id="votes"></main>
+<section><div class="w"><h2>Fixes that need no design choice</h2>
+<p class="why">All were found by reading the code. None has been checked on a device yet. Untick any you don't want.</p>
+<div class="fxs" id="fixes"></div>
+<p class="note">Two changes only you can make, because the build workflow file is locked to agents: publish releases from main only, and stop a release when the shared tests fail. The exact edit is in SPEC.md, section 8.3.</p>
+<p class="note">Mockups are drawings, not screenshots. Teams, scores and channels are samples, and text is drawn larger than on a real TV so it reads on a phone.</p></div></section>
+<div class="bar"><div class="w"><output id="out" aria-live="polite"></output><button id="copy" type="button">Copy votes</button></div></div>
+<script>{
+const field=`<svg class="f" viewBox="0 0 440 248" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2f7a43"/><stop offset="1" stop-color="#1d5a33"/></linearGradient></defs>
+<rect width="440" height="248" fill="#0a1420"/><path d="M0 34 Q220 8 440 34V88H0Z" fill="#1b2a3a"/><path d="M0 50 Q220 26 440 50M0 64 Q220 42 440 64M0 78 Q220 58 440 78" stroke="#3b5069" stroke-width="5" stroke-dasharray="3 4" fill="none"/>
+<g fill="#eef6ff"><path d="M30 6h34v13H30zM376 6h34v13h-34z"/></g><path d="M44 19h6v40h-6zM390 19h6v40h-6z" fill="#46596c"/>
+<path d="M0 86H440V248H0Z" fill="url(#gr)"/><path d="M60 86H130L80 248H-30ZM200 86H270L280 248H170ZM340 86H410L490 248H380Z" fill="#ffffff12"/>
+<g fill="none" stroke="#eaf5ea" stroke-width="2"><path d="M-40 236L60 96H380L480 236M220 96V248"/><ellipse cx="220" cy="156" rx="64" ry="23"/><path d="M20 122H88L62 196H-32"/><path d="M420 122H352L378 196H472"/></g>
+${[[150,130,'#c8102e'],[196,176,'#c8102e'],[118,176,'#c8102e'],[262,140,'#1f4fa3'],[300,178,'#1f4fa3'],[246,192,'#1f4fa3'],[330,128,'#1f4fa3']].map(([x,y,c])=>`<ellipse cx="${x+5}" cy="${y+21}" rx="9" ry="3" fill="#0003"/><path d="M${x-4} ${y+10}h3v11h-3zM${x+2} ${y+10}h3v11h-3z" fill="#e8c9a8"/><path d="M${x-6} ${y-3}h12v14h-12z" fill="${c}"/><circle cx="${x}" cy="${y-7}" r="4" fill="#e8c9a8"/>`).join('')}<circle cx="224" cy="196" r="3.5" fill="#fff"/></svg>`;
+const pill='<div class="pill"><i style="background:#1f4fa3"></i>MEL 1 &nbsp; <i style="background:#c8102e"></i>ADL 2 &nbsp; <span class="l">67\'</span></div>';
+const b=(t,f)=>`<span class="b${f?' fo':''}">${t}</span>`;
+const ic={pause:'<svg viewBox="0 0 10 10" style="width:.8em;height:.8em"><path d="M1 0h3v10H1zM6 0h3v10H6z" fill="currentColor"/></svg>'};
+const time='<div class="row" style="justify-content:space-between"><b class="c" style="font-size:calc(21*var(--u))">MEL 1 – 2 ADL</b><span class="l">Live · 67\'</span></div><div class="tl"><i></i></div>';
+const hidden=`<div class="row" style="overflow:hidden">${b('Pause',1)}${b('−3s')}${b('+3s')}${b('From start')}${b('Live')}${b('Stats')}${b('Multiview')}${b('PiP')}</div>`;
+const player=[
+ field+pill+`<div class="scr">${time}${hidden}<div class="row"><span class="d">Audio sync</span>${b('Earlier')}<span>0 ms</span>${b('Later')}</div></div>`,
+ field+pill+`<div class="scr">${time}<div class="row">${b(ic.pause+'Pause',1)}${b('−3s')}${b('+3s')}${b('From start')}${b('Stats')}${b('More')}</div></div>`,
+ field+pill+`<div class="toast" style="right:calc(16*var(--u));top:calc(14*var(--u));bottom:calc(14*var(--u));width:calc(150*var(--u));display:grid;gap:calc(5*var(--u));align-content:start"><b class="c" style="font-size:calc(17*var(--u))">Controls</b>${['Pause','Back 3s','Forward 3s','From start','More'].map((x,i)=>`<span class="b${i?'':' fo'}" style="justify-content:start">${x}</span>`).join('')}</div>`];
+const cell=(x,y,w,t,s='',c='')=>`<div class="g ${c}" style="left:calc(${x}*var(--u));top:calc(${y}*var(--u));width:calc(${w}*var(--u));${s}">${t}</div>`;
+const grid=(line,strip)=>{const y=strip?92:44,r=[['Fox Sports',[['Match day live',150],['Full time',90],['Classics',70]]],['ESPN 2',[['NBA: Rockets v Lakers',212],['SportsCenter',98]]],['beIN 1',[['Highlights',96],['EPL: Arsenal v Spurs',214]]],['Sky Sports',[['The debate',130],['Boxing',180]]]].slice(0,strip?3:4);
+ return `<div class="pg">${strip?`<div class="row" style="align-items:start;gap:calc(12*var(--u))"><div class="pos" style="width:calc(98*var(--u));background:linear-gradient(105deg,#552583 0 50%,#ce1141 50.5%);font-size:calc(15*var(--u))"><span>LAL</span><span>HOU</span></div><div><b class="c" style="font-size:calc(19*var(--u))">NBA: Rockets v Lakers</b><br><span class="d">ESPN 2 · 7:00–9:30 pm · 52 min left</span></div></div>`:''}
+ <div style="position:absolute;top:calc(${y-22}*var(--u));left:calc(110*var(--u));right:0;display:flex" class="d">${['7:00','7:30','8:00','8:30'].map(t=>`<span style="width:calc(84*var(--u))">${t}</span>`).join('')}</div>
+ ${r.map(([n,p],i)=>{let x=110;const Y=y+i*42;return cell(14,Y,90,n)+p.map(([t,w],j)=>{const on=x<=226&&x+w>226,h=cell(x,Y,w-5,t,on?`background:${strip?'linear-gradient(90deg,#0a3a34 '+Math.round((226-x)/w*100)+'%,var(--hi) 0)':'var(--hi)'}`:'',i==1&&j==0?'fo':'');x+=w;return h}).join('')}).join('')}
+ ${line?`<div class="now" style="left:calc(226*var(--u));top:calc(${y-4}*var(--u));height:calc(${r.length*42}*var(--u))"></div>`:''}</div>`};
+const st=(a,v,f)=>`<div class="st${f?' fo':''}"><span>${a}</span><span class="d">${v}</span></div>`;
+const cats=(l,on)=>`<div style="display:grid;gap:calc(4*var(--u));align-content:start">${l.map((x,i)=>`<span style="padding:calc(4*var(--u)) calc(8*var(--u));border-radius:calc(5*var(--u));${i==on?'background:var(--soft);color:var(--ac);font-weight:600':'color:var(--dim)'}">${x}</span>`).join('')}</div>`;
+const h=t=>`<b class="c" style="display:block;font-size:calc(18*var(--u));margin-bottom:calc(7*var(--u))">${t}</b>`;
+const settings=[
+ `<div class="pg" style="overflow:hidden">${h('Playback')}${st('Player engine','Auto',1)}${st('Xtream stream format','Auto')}${st('Priority categories','Edit')}${st('Buffer ahead','30s')}${st('Audio boost','+6 dB')}</div><div style="position:absolute;right:calc(5*var(--u));top:18%;width:calc(3*var(--u));height:15%;background:var(--faint);border-radius:9px"></div>`,
+ `<div class="pg" style="display:grid;grid-template-columns:calc(118*var(--u)) minmax(0,1fr);gap:calc(14*var(--u))">${cats(['Sources','Playback','Player looks','Guide','My teams','Alerts','Updates','Diagnostics'],1)}<div>${h('Playback')}${st('Player engine','Auto',1)}${st('Buffer ahead','30s')}${st('Audio boost','+6 dB')}${st('Fast zap','On')}${st('Match frame rate','On')}</div></div>`,
+ `<div class="pg">${h('Most used')}${st('Sync with phone','Open',1)}${st('Sources','2 added')}${st('My teams','7 teams')}${st('Colour theme','Esports teal')}${st('All settings','34 more')}</div>`];
+const poster=(a,c,x,y)=>`<div class="pos" style="background:linear-gradient(105deg,${a} 0 50%,${c} 50.5%)"><span>${x}</span><span>${y}</span></div>`;
+const home=`<div class="pg"><div class="row"><b class="c" style="font-size:calc(19*var(--u))">FITZ TV</b><span class="d">Home &nbsp; TV guide &nbsp; Replays</span></div><b class="c" style="display:block;font-size:calc(17*var(--u));margin:calc(56*var(--u)) 0 calc(8*var(--u))">LIVE NOW</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:calc(10*var(--u))">P</div></div>`;
+const posters=f=>['#552583,#ce1141,LAL,HOU','#1f4fa3,#c8102e,MEL,ADL','#0b6e4f,#e0a100,GB,PIT'].map((s,i)=>{const e=poster(...s.split(','));return i==f?e.replace('class="pos"','class="pos fo"'):e}).join('');
+const alerts=[
+ home.replace('P',posters(-1))+`<div class="toast fo" style="left:34%;top:calc(36*var(--u))"><b>Adelaide score · MEL 1–2 ADL</b><br><span class="d">OK to watch · Back to dismiss</span></div>`,
+ home.replace('P',posters(1))+`<div class="toast" style="right:calc(14*var(--u));top:calc(42*var(--u))"><b>Adelaide score · MEL 1–2 ADL</b><br><span class="d">Press up to the top bar to watch</span></div>`,
+ home.replace('P',posters(1)).replace('Replays','Replays &nbsp; <b style="color:var(--ac)">Alerts 2</b>')];
+const theme=(v)=>`<div style="${v}position:absolute;inset:0"><div class="pg"><div class="row" style="justify-content:space-between"><b class="c" style="font-size:calc(19*var(--u))">FITZ TV</b><span class="d">7:42 pm</span></div><div class="row" style="margin:calc(10*var(--u)) 0">${b('All sports',1)}${b('NBA · 3 live')}${b('Soccer')}</div><b class="c" style="display:block;font-size:calc(17*var(--u));margin:calc(12*var(--u)) 0 calc(8*var(--u))">LIVE NOW</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:calc(10*var(--u))">${posters(0)}</div><div class="row d" style="margin-top:calc(8*var(--u))"><span style="color:var(--ac)">Houston by 6</span> · Q4 2:11</div></div></div>`;
+const slate='--bg:#0f172a;--bg2:#131d33;--sf:#1a2540;--hi:#243252;--ac:#00f2fe;--soft:#0c3b4d;--line:#2c3b5c;--tx:#f1f5f9;--dim:#a9b6cc;';
+const setup=(o)=>`<div style="position:absolute;inset:0;padding:calc(18*var(--u)) calc(15*var(--u));background:${o.bg};color:${o.tx}"><b style="font-size:calc(21*var(--u));${o.f}">FITZ <span style="color:${o.ac}">TV</span></b><div style="color:${o.dim};margin-bottom:calc(12*var(--u))">${o.sub}</div><div class="row" style="margin-bottom:calc(12*var(--u))"><span class="in" style="margin:0;flex:1;text-align:center;border-radius:${o.r};background:${o.ac};color:${o.on};border-color:${o.ac}">Xtream</span><span class="in" style="margin:0;flex:1;text-align:center;border-radius:${o.r};border-color:${o.bd}">M3U</span></div>${['Server URL','Username','Password'].map(t=>`<span style="color:${o.dim}">${t}</span><div class="in" style="border-color:${o.bd};background:${o.fi}">&nbsp;</div>`).join('')}<div style="text-align:center;font-weight:600;border-radius:${o.r};padding:calc(11*var(--u));margin-top:calc(14*var(--u));background:${o.bt};color:${o.on}">Send to TV</div></div>`;
+const old={bg:'#07030f',tx:'#f5eeff',ac:'#b026ff',dim:'#b9a6d9',bd:'#7b2cbf',fi:'#170b2b',bt:'linear-gradient(90deg,#b026ff,#ff2bd6)',on:'#fff',r:'99px',f:'',sub:'Fitz TV setup'},
+ neu={bg:'#070b0f',tx:'#e6f4f4',ac:'#00e5c3',dim:'#a0b3b6',bd:'#2a3944',fi:'#0f161d',bt:'#00e5c3',on:'#04211d',r:'calc(8*var(--u))',f:'font-family:Saira Condensed,sans-serif',sub:'Add your IPTV login'};
+const V=[
+ {t:'Player controls on the TV',y:'Pressing OK shows 10 to 12 buttons in one row that scrolls sideways, with an audio sync row underneath. Your remote keys stay the same in every option.',m:player,r:1,o:[
+  ['Keep as is','Everything on one row. Multiview, PiP, Prefer category and Record sit off to the right.'],
+  ['Main row plus More','Six buttons that fit without scrolling. More opens Go live, Multiview, PiP, Record, Prefer category and audio sync. Go live joins the main row when you are behind live.'],
+  ['Side list','Controls in a column on the right, so the bottom of the picture stays clear. Pause is still first, but it looks unlike the phone app.']]},
+ {t:'TV guide grid',y:'The red now line is drawn behind the programme on air, and it stops moving soon after the grid opens.',m:[grid(1,0),grid(1,1)],r:1,o:[
+  ['Fix the line only','The line sits on top and moves every 30 seconds. Nothing else changes.'],
+  ['Fix it and add a detail strip','The highlighted programme shows its full title, channel and time left at the top, and what is on now fills up as it plays. One less row fits on screen.']]},
+ {t:'Settings on the TV',y:'Settings is one flat list of 38 rows, so reaching Diagnostics or Alerts takes a lot of presses.',m:settings,r:1,o:[
+  ['Keep one list','No change.'],
+  ['Groups on the left','Pick a group, then a setting. Any setting is a few presses away, and the phone app gets the same groups.'],
+  ['Most used first','Four common settings up front and the rest behind All settings. Less to build, but the long list is still there.']]},
+ {t:'Score and kick-off alerts',y:'On Home, an alert jumps the highlight to itself. In the player, OK switches games for 12 seconds. Either way, a press you meant for something else can change what you are watching.',m:alerts,r:1,o:[
+  ['Keep as is','The quickest way to jump to a game, with the accidental switches.'],
+  ['Show it, never grab the remote','The alert sits in the corner and your highlight stays put. Go up to the top bar to watch. In the player, OK opens the controls with Watch as an extra button.'],
+  ['Badge only','No pop-up. A counter in the top bar opens the list of alerts. Easy to miss a kick-off.']]},
+ {t:'Colours',y:'The app has 8 themes, one accent each. Your preferences list a slate and cyan palette that isn’t among them.',m:[theme(''),theme(slate)],r:1,o:[
+  ['Keep the 8 themes','Esports teal stays the default.'],
+  ['Add Tactical slate as a ninth','Deep slate with cyan, in the theme list of both apps. Esports teal stays the default, and red is still only for live.']]},
+ {t:'Phone setup page',y:'Scanning the QR code on the TV opens this page on your phone. It still has the old purple and pink look.',m:[setup(old),setup(neu)],r:1,ph:1,o:[
+  ['Keep as is','Works fine, looks like a different app.'],
+  ['Match the app','Same fields and same security, in the Fitz TV colours and type.']]}];
+const F=[['Back closes Stats first','With Stats open in the TV player, Back currently leaves the game.'],['The now line moves','The TV grid’s clock is recreated on each redraw, so the line stops.'],['The now line shows','It is drawn behind the programme on air. Both line fixes come with either guide option.'],['Lint can fail a build','It only reports today, so mistakes like the clock one slip through.'],['Phone recordings past 10 minutes','On Android 12 and later, a scheduled recording may be cut short. The Shield isn’t affected. Needs a test on your phone.'],['Cancelled work stops at once','Some background steps carry on after you leave a screen.'],['No file writes on the main thread','Small saves during playback move to the background.'],['Correct old wording','Settings and the README still mention the neon look and a once-a-day guide.']];
+const $=i=>document.getElementById(i),L='ABC',K='fitztv-votes-2026-12-26';
+$('hero').innerHTML=player[1];
+$('votes').innerHTML=V.map((v,i)=>`<section><div class="w"><h2 id="h${i}">${i+1}. ${v.t}</h2><p class="why">${v.y}</p><div class="ops" role="radiogroup" aria-labelledby="h${i}">${v.o.map((o,j)=>`<label class="op"><span class="hd"><input type="radio" name="v${i}" id="v${i}${L[j]}" value="${L[j]}"${j==v.r?' checked':''}><h3>${L[j]}. ${o[0]}</h3>${j==v.r?'<span class="rec">Recommended</span>':''}</span><div class="${v.ph?'ph':'tv'}" aria-hidden="true"><div class="m">${v.m[j]}</div></div><p>${o[1]}</p></label>`).join('')}</div></div></section>`).join('');
+$('fixes').innerHTML=F.map((f,i)=>`<label class="fx"><input type="checkbox" id="f${i+1}" checked><span><b>F${i+1}. ${f[0]}</b><p>${f[1]}</p></span></label>`).join('');
+const all=()=>[...document.querySelectorAll('input')];
+try{const s=JSON.parse(localStorage.getItem(K)||'null');if(s)all().forEach(e=>{if(e.id in s)e.checked=s[e.id]})}catch{}
+const text=()=>{const f=F.map((_,i)=>i+1).filter(i=>$('f'+i).checked);return 'Votes: '+V.map((_,i)=>(i+1)+document.querySelector(`[name=v${i}]:checked`).value).join(' ')+'. Fixes: '+(f.length==F.length?'all':f.length?f.map(i=>'F'+i).join(' '):'none')};
+const draw=()=>{$('out').textContent=text()};
+document.addEventListener('change',()=>{draw();$('copy').textContent='Copy votes';try{localStorage.setItem(K,JSON.stringify(Object.fromEntries(all().map(e=>[e.id,e.checked]))))}catch{}});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(text());$('copy').textContent='Copied'}catch{const r=document.createRange();r.selectNodeContents($('out'));getSelection().removeAllRanges();getSelection().addRange(r);$('copy').textContent='Copy the text'}});
+draw();
+}</script></body></html>
