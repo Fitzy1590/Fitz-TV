@@ -50,7 +50,8 @@ android {
     buildFeatures { compose = true }
     lint {
         checkReleaseBuilds = false
-        abortOnError = false
+        abortOnError = true
+        baseline = file("lint-baseline.xml")   // findings from before lint could fail the build
     }
     packaging {
         resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/*.kotlin_module")

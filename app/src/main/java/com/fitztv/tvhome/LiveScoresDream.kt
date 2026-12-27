@@ -64,7 +64,7 @@ class LiveScoresDream : DreamService() {
         scope.launch {
             var step = 0
             while (isActive) {
-                runCatching { FitzApp.instance.repo.refreshLiveScores() }
+                com.fitztv.data.runSuspendCatching { FitzApp.instance.repo.refreshLiveScores() }
                 render()
                 // Drift a little each minute (burn-in protection).
                 val dx = listOf(-120, -60, 0, 60, 120)[step % 5]

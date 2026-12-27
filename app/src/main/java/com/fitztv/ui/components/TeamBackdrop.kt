@@ -50,7 +50,7 @@ fun TeamBackdrop() {
         }
     }
     var art by remember { mutableStateOf<ThemeArt?>(null) }
-    LaunchedEffect(hour, settings.favoriteTeams) { art = runCatching { app.repo.themeArt(hour) }.getOrNull() }
+    LaunchedEffect(hour, settings.favoriteTeams) { art = com.fitztv.data.runSuspendCatching { app.repo.themeArt(hour) }.getOrNull() }
 
     Crossfade(art, animationSpec = tween(1200), label = "team-theme") { a ->
         if (a != null) Box(Modifier.fillMaxSize()) {

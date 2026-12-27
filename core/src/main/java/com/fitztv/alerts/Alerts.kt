@@ -21,14 +21,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-
-/** Something to tell the user about, with the game to jump to. */
-data class AppAlert(val kind: Kind, val text: String, val game: Game) {
-    enum class Kind { REMINDER, TEAM_STARTING, SCORE, CLOSE_GAME }
-}
 
 /**
  * Game reminders, "your team is starting" and score / close-game alerts. Only runs while the
@@ -37,6 +35,14 @@ data class AppAlert(val kind: Kind, val text: String, val game: Game) {
 class Alerts(private val app: Application, private val repo: Repository, private val settings: SettingsStore, private val scope: CoroutineScope) {
     private val _events = MutableSharedFlow<AppAlert>(extraBufferCapacity = 8)
     val events: SharedFlow<AppAlert> = _events
+
+    /** What the badge opens: recent alerts, newest first, since the app started. */
+    private val _inbox = MutableStateFlow<List<AppAlert>>(emptyList())
+    val inbox: StateFlow<List<AppAlert>> = _inbox
+    /** Alerts since the list was last opened. */
+    private val _unread = MutableStateFlow(0)
+    val unread: StateFlow<Int> = _unread
+    fun markSeen() { _unread.value = 0 }
 
     /** Game currently on screen in the player: no alerts about it. */
     @Volatile var watchingGameId: String? = null
@@ -70,7 +76,7 @@ class Alerts(private val app: Application, private val repo: Repository, private
                 val s = settings.value
                 val now = System.currentTimeMillis()
                 val anyLiveFav = repo.games.value.any { it.gameState == GameState.LIVE && s.isFavourite(it) }
-                if (tick % 3 == 0 && (anyLiveFav || s.reminders.isNotEmpty())) runCatching { repo.refreshLiveScores() }
+                if (tick % 3 == 0 && (anyLiveFav || s.reminders.isNotEmpty())) com.fitztv.data.runSuspendCatching { repo.refreshLiveScores() }
                 check(now)
                 tick++
                 delay(20_000)
@@ -127,11 +133,13 @@ class Alerts(private val app: Application, private val repo: Repository, private
     private fun emitOnce(key: String, alert: AppAlert) { if (fired.add(key)) emitAlways(alert) }
 
     private fun emitAlways(alert: AppAlert) {
+        _inbox.update { AlertInbox.add(it, alert) }
+        _unread.update { minOf(it + 1, _inbox.value.size) }
         _events.tryEmit(alert)
         notify(alert)
     }
 
-    /** System notification too (shown on the phone; the TV shows the in-app banner). */
+    /** System notification too (shown on the phone; the TV shows the Alerts badge). */
     private fun notify(alert: AppAlert) {
         val ctx: Context = app
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return

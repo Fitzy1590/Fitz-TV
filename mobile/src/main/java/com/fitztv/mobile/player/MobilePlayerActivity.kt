@@ -21,8 +21,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -157,10 +155,7 @@ class MobilePlayerActivity : ComponentActivity() {
         lifecycleScope.launch {
             app.alerts.events.collect { a ->
                 if (a.game.id == PlaybackQueue.gameId) return@collect
-                if (a.kind == com.fitztv.alerts.AppAlert.Kind.TEAM_STARTING && app.settings.value.autoSwitchToTeam) { playGame(a.game); return@collect }
-                alert.value = a
-                kotlinx.coroutines.delay(12_000)
-                if (alert.value == a) alert.value = null
+                if (a.kind == com.fitztv.alerts.AppAlert.Kind.TEAM_STARTING && app.settings.value.autoSwitchToTeam) { playGame(a.game) }
             }
         }
         lifecycleScope.launch { controller.state.collect { app.alerts.watchingGameId = PlaybackQueue.gameId } }
@@ -184,7 +179,6 @@ class MobilePlayerActivity : ComponentActivity() {
                     onPip = ::enterPip,
                     onMultiview = ::openMultiview,
                     onRecord = ::recordNow,
-                    alertFlow = alert,
                     setImmersive = ::applyImmersive,
                 )
             }
@@ -215,7 +209,6 @@ class MobilePlayerActivity : ComponentActivity() {
         controller.play(q[idx], candidates = if (PlaybackQueue.gameId != null) q else emptyList())
     }
 
-    private val alert = MutableStateFlow<com.fitztv.alerts.AppAlert?>(null)
 
     private fun openMultiview() {
         val q = PlaybackQueue.channels
@@ -297,7 +290,6 @@ private fun PlayerUi(
     onPip: () -> Unit,
     onMultiview: () -> Unit,
     onRecord: () -> Unit,
-    alertFlow: MutableStateFlow<com.fitztv.alerts.AppAlert?>,
     setImmersive: (Boolean) -> Unit,
 ) {
     val st by controller.state.collectAsStateWithLifecycle()
@@ -393,17 +385,6 @@ private fun PlayerUi(
                     panel(Modifier.fillMaxWidth().weight(1f).navigationBarsPadding())
                 }
             }
-        }
-        // Reminder / score alert: tap to switch to that game.
-        val al by alertFlow.collectAsStateWithLifecycle()
-        al?.let { a ->
-            Box(
-                Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp)
-                    .background(Neon.Bg.copy(alpha = 0.92f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-                    .border(2.dp, Neon.Magenta, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-                    .clickable { alertFlow.value = null; onPlayGame(a.game) }
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) { Text(a.text + "  • Tap to watch", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
         }
     }
 }

@@ -82,6 +82,7 @@ fun ReplaysTab(app: FitzApp, sport: Sport?, onReplay: (Game) -> Unit) {
                         Text(Fmt.time(r.startMillis, com.fitztv.data.AppSettings.ZONE, false) + " • " + "%.1f GB".format(r.sizeBytes / 1e9), color = Neon.TextDim, fontSize = 12.sp)
                         Text(when (r.status) { "scheduled" -> "Scheduled"; "recording" -> "Recording now — tap to watch"; "done" -> "Ready to watch"; "cancelled" -> "Cancelled"; else -> "Recording failed" },
                             color = if (r.status == "recording") Neon.Live else Neon.Cyan, fontSize = 12.sp)
+                        r.note?.let { Text(it, color = Neon.TextDim, fontSize = 12.sp) }
                     }
                 }
             }

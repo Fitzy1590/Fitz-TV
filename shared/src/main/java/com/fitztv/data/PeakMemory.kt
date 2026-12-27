@@ -37,7 +37,7 @@ class PeakMemory(platform: Platform) {
         val old = data[k]
         data[k] = Stat((if (old == null) 0.0 else decayed(old, now)) + 1.0, now)
         if (data.size > 600) data.entries.minByOrNull { it.value.at }?.let { data.remove(it.key) }
-        runCatching { file.parentFile?.mkdirs(); file.writeText(json.encodeToString<Map<String, Stat>>(data.toMap())) }
+        DiskWrites.post { file.parentFile?.mkdirs(); file.writeText(json.encodeToString<Map<String, Stat>>(data.toMap())) }
     }
 
     /** True when this channel's category has stalled repeatedly at about this time of the week. */

@@ -166,7 +166,28 @@ Status key: `[x]` done and verified in CI · `[~]` done, needs device verificati
 ## Audit 2026-12-23
 - [~] Parser, credential, refresh, redaction fixes (`SPEC.md` §6); `:shared:test` passes
 - [~] HLS recording past 200 segments; phone touch targets (Ladder, Close, Edit): not built or seen on a device
-- [ ] Owner: add `:shared:test` to `build.yml`
+- [ ] Owner: add `:shared:test` to `build.yml` (it runs in `windows.yml`, which does not hold the release)
+
+## Audit 2026-12-26 (`SPEC.md` §8; Phase 1, no app code changed)
+- [x] Audit, `CLAUDE.md` cut to an index, new `.claude/rules/build-release.md` and `visual-style.md`, `ARCHITECTURE.md` file map
+- [x] Token skills reviewed (`SPEC.md` §8.4); `token-hygiene` added
+- [x] Stop hook prints only the last 50 lines when a check fails
+- [x] `VOTING_CARD.html`: 6 design votes, 8 fixes
+- [x] Owner vote 2026-12-27: `1B 2B 3B 4C 5B 6B`, all fixes
+- [~] Fixes F1 to F8 (`SPEC.md` §8.1): written, not built for Android or run on a device
+  - Verify F1: open Stats while a game plays, press Back: Stats closes and the game keeps playing.
+  - Verify F2/F3: leave the TV grid open for 2 minutes: the red line is visible over the programme on air and moves.
+  - Verify F4: `./gradlew lintDebug` exits non-zero when a new lint error is added.
+  - Verify F5: schedule a recording on the phone 15 minutes ahead, lock it: the file is longer than 10 minutes.
+  - F4 needs one `./gradlew lintDebug` with an SDK first: it writes `lint-baseline.xml` in `app`, `mobile` and `core` and fails that once. Commit those files.
+- [~] Voted options, not built for Android or run on a device
+  - Verify 1B: OK in the player shows one row; More opens the rest and the highlight moves there; Back closes More, then the bar.
+  - Verify 2B: moving in the grid updates the strip at the top; the programme on air fills up to the red line.
+  - Verify 3B: in TV Settings, moving down the groups changes the list; ▶ goes in, ◀ returns to the same group, Up from it reaches the top bar.
+  - Verify 4C: a favourite scores while Home is open: no pop-up, "Alerts 1" appears in the top bar and the highlight stays put. Same on the phone (bell).
+  - Verify 5B: Settings › Look & scores › Colour theme › Tactical slate, on both apps.
+  - Verify 6B: scan the TV's QR code: the page has the app's colours and typeface, and still adds a source.
+- [ ] Owner: `build.yml` change in `SPEC.md` §8.3
 
 ## Verification baseline (every change)
 - [x] `./gradlew testDebugUnitTest` locally; `:core:testReleaseUnitTest` in CI before building

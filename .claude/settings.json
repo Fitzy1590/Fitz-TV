@@ -1,7 +1,7 @@
 {
   "outputStyle": "Concise",
   "model": "opusplan",
-  "env": { "CLAUDE_CODE_SUBAGENT_MODEL": "haiku" },
+  "env": { "CLAUDE_CODE_SUBAGENT_MODEL": "haiku", "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "70" },
   "permissions": {
     "deny": [
       "Read(**/*.jks)",
@@ -31,7 +31,7 @@
           {
             "type": "command",
             "timeout": 900,
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" || exit 0; if [ \"$(jq -r '.stop_hook_active // false' 2>/dev/null)\" = \"true\" ]; then exit 0; fi; if [ -n \"$ANDROID_HOME\" ] || grep -qs '^sdk.dir=' local.properties; then ./gradlew -q :shared:test testDebugUnitTest lintDebug 1>&2 || exit 2; else echo 'tests and lintDebug skipped: no Android SDK ($ANDROID_HOME unset, no sdk.dir in local.properties)' >&2; fi"
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" || exit 0; if [ \"$(jq -r '.stop_hook_active // false' 2>/dev/null)\" = \"true\" ]; then exit 0; fi; if [ -n \"$ANDROID_HOME\" ] || grep -qs '^sdk.dir=' local.properties; then out=$(./gradlew -q :shared:test testDebugUnitTest lintDebug 2>&1) || { printf '%s\\n' \"$out\" | tail -n 50 >&2; exit 2; }; else echo 'tests and lintDebug skipped: no Android SDK ($ANDROID_HOME unset, no sdk.dir in local.properties)' >&2; fi"
           }
         ]
       }

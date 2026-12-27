@@ -74,7 +74,8 @@ fun GridGuideMobile(sport: Sport?, settings: AppSettings) {
     val context = LocalContext.current
     val epg by app.repo.epg.collectAsStateWithLifecycle()
     val channels by app.repo.channels.collectAsStateWithLifecycle()
-    val now = System.currentTimeMillis()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
     val slot = 30 * 60_000L
     var start by rememberSaveable { mutableLongStateOf(now - now % slot) }
     val end = start + WINDOW_MIN * 60_000L
@@ -110,7 +111,6 @@ fun GridGuideMobile(sport: Sport?, settings: AppSettings) {
                             }
                             Spacer(Modifier.width(8.dp))
                             Box(Modifier.width((WINDOW_MIN * DP_PER_MIN).dp).fillMaxHeight()) {
-                                if (now in start until end) Box(Modifier.offset(x = (((now - start) / 60_000L) * DP_PER_MIN).toInt().dp).width(2.dp).fillMaxHeight().background(Neon.Magenta))
                                 row.programs.filter { it.stopMillis > start && it.startMillis < end }.forEach { p ->
                                     val s0 = maxOf(p.startMillis, start); val e0 = minOf(p.stopMillis, end)
                                     val x = ((s0 - start) / 60_000L * DP_PER_MIN).toInt()
@@ -146,6 +146,8 @@ fun GridGuideMobile(sport: Sport?, settings: AppSettings) {
                                         }
                                     }
                                 }
+                                // Now line: last, so it sits on top of the programme on air.
+                                if (now in start until end) Box(Modifier.offset(x = (((now - start) / 60_000L) * DP_PER_MIN).toInt().dp).width(2.dp).fillMaxHeight().background(Neon.Live))
                             }
                         }
                     }

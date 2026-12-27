@@ -45,6 +45,8 @@ data class Recording(
     val status: String,
     val sizeBytes: Long = 0,
     val gameId: String? = null,
+    /** Something the viewer should know, e.g. Android may cut it short. */
+    val note: String? = null,
 )
 
 /**
@@ -212,11 +214,15 @@ class RecordWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         val urls = inputData.getStringArray("urls")?.toList().orEmpty()
         val title = Recorder.recordings.value.firstOrNull { it.id == id }?.title ?: "Game"
         val n = Recorder.notification(applicationContext, title)
-        runCatching {
+        com.fitztv.data.runSuspendCatching {
             setForeground(
                 if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(id.hashCode(), n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
                 else ForegroundInfo(id.hashCode(), n)
             )
+        }.onFailure { e ->
+            // Android 12+ can refuse this when the app is closed; the job is then stopped after about 10 minutes.
+            com.fitztv.data.Diagnostics.log("record", "foreground refused: $e")
+            Recorder.update(id) { it.copy(note = "May have gaps: Android limited it in the background. Keep Fitz TV open while recording") }
         }
         Recorder.record(id, urls) { !isStopped }
         return Result.success()

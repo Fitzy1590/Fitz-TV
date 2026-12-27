@@ -69,6 +69,6 @@ class StreamFixes(platform: Platform) {
         if (t.isDefault || data[key(c)] == t) return
         data[key(c)] = t
         if (data.size > 200) data.keys.take(data.size - 200).forEach { data.remove(it) }
-        runCatching { file.parentFile?.mkdirs(); file.writeText(json.encodeToString<Map<String, StreamTuning>>(data.toMap())) }
+        com.fitztv.data.DiskWrites.post { file.parentFile?.mkdirs(); file.writeText(json.encodeToString<Map<String, StreamTuning>>(data.toMap())) }
     }
 }

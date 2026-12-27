@@ -179,7 +179,7 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         }
         if (ran) {
             fillLogos()
-            runCatching { withTimeoutOrNull(180_000) { art.refresh(_games.value) } }
+            runSuspendCatching { withTimeoutOrNull(180_000) { art.refresh(_games.value) } }
         }
     }
 
@@ -521,7 +521,7 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         if (game.gameState != GameState.LIVE) return
         if (rankedCache[game.id]?.let { System.currentTimeMillis() - it.first < 30_000 } == true) return
         prewarmJob?.cancel()
-        prewarmJob = bg.launch { delay(600); runCatching { rankedStreams(game, fromPrewarm = true) } }
+        prewarmJob = bg.launch { delay(600); runSuspendCatching { rankedStreams(game, fromPrewarm = true) } }
     }
 
     private suspend fun computeRankedStreams(game: Game, probeNetwork: Boolean = true): List<Channel> {
@@ -543,7 +543,7 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         // Unmeasured HLS master playlists (a few KB each, no video, ~2s max) so their real
         // resolution counts before we rank. Xtream /live/ URLs are skipped: they hold a connection.
         // Background pre-ranking (prewarm) never contacts the provider: it ranks from what is already known.
-        if (probeNetwork) runCatching { probe.probe(scored.map { it.first }, settings.value.userAgent) }
+        if (probeNetwork) runSuspendCatching { probe.probe(scored.map { it.first }, settings.value.userAgent) }
         // What is each channel actually showing at game time? (name + TV guide)
         val now = System.currentTimeMillis()
         val m = matcher

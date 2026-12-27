@@ -53,6 +53,7 @@ import com.fitztv.data.SourceType
 import com.fitztv.data.XtreamFormat
 import com.fitztv.sources.XtreamClient
 import com.fitztv.sports.Sport
+import com.fitztv.ui.components.SettingsGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -91,225 +92,239 @@ fun SettingsTab(app: FitzApp, onEditFavs: () -> Unit) {
         XtreamFormat.TS -> "MPEG-TS (.ts) — lowest delay"
     }
 
+    // Same groups as the TV app, as a row of chips.
+    var group by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(SettingsGroup.SOURCES) }
+    Column(Modifier.fillMaxSize()) {
+    androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(SettingsGroup.entries) { g ->
+            FilterChip(
+                selected = g == group, onClick = { group = g }, label = { Text(g.label) },
+                colors = FilterChipDefaults.filterChipColors(containerColor = Neon.Surface, labelColor = Neon.TextDim, selectedContainerColor = Neon.SurfaceHi, selectedLabelColor = Neon.Purple),
+            )
+        }
+    }
+    androidx.compose.runtime.key(group) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { SectionHeader("Sync with your Shield") }
-        item {
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            Row2("Copy settings for TV", "Copies a sync code (sources, favourites, tokens, preferences). On the Shield: Settings › Sync › scan the QR, paste it into “Sync code”.", "Copy") {
-                val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("Fitz TV sync", com.fitztv.data.SyncCode.export(app.settings.value)))
-                android.widget.Toast.makeText(ctx, "Sync code copied — now scan the QR on the Shield", android.widget.Toast.LENGTH_LONG).show()
+        when (group) {
+            SettingsGroup.SOURCES -> {
+                item {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    Row2("Copy settings for TV", "Copies a sync code (sources, favourites, tokens, preferences). On the Shield: Settings › Sources › Sync › scan the QR, paste it into “Sync code”.", "Copy") {
+                        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Fitz TV sync", com.fitztv.data.SyncCode.export(app.settings.value)))
+                        android.widget.Toast.makeText(ctx, "Sync code copied — now scan the QR on the Shield", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+                item {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    Row2("Import from clipboard", "Paste the TV's settings: on the Shield scan the QR, tap “Copy this TV's settings”, Copy, then tap here.", "Import") {
+                        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        val code = cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
+                        val ok = com.fitztv.data.SyncCode.import(code, app.settings) != null
+                        android.widget.Toast.makeText(ctx, if (ok) "Settings imported" else "No Fitz TV sync code on the clipboard", android.widget.Toast.LENGTH_LONG).show()
+                        if (ok) app.scope.launch { app.repo.refreshIfStale(force = true) }
+                    }
+                }
+                if (s.sources.isEmpty()) item { Text("No sources yet.", color = Neon.TextDim) }
+                items(s.sources, key = { it.id }) { src ->
+                    Row2(src.name, (if (src.type == SourceType.XTREAM) "Xtream • " else "M3U • ") + src.url, "Remove") { confirmRemove = src }
+                }
+                item {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { adding = SourceType.XTREAM }, colors = ButtonDefaults.buttonColors(containerColor = Neon.Purple, contentColor = Neon.Bg)) { Text("Add Xtream login") }
+                        Button(onClick = { adding = SourceType.M3U }, colors = ButtonDefaults.buttonColors(containerColor = Neon.Purple, contentColor = Neon.Bg)) { Text("Add M3U playlist") }
+                        OutlinedButton(onClick = { scope.launch { app.repo.refreshIfStale(force = true) } }) { Icon(Glyph.Refresh, null, tint = Neon.Text, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Refresh", color = Neon.Text) }
+                    }
+                }
             }
-        }
-        item {
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            Row2("Import from clipboard", "Paste the TV's settings: on the Shield scan the QR, tap “Copy this TV's settings”, Copy, then tap here.", "Import") {
-                val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                val code = cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
-                val ok = com.fitztv.data.SyncCode.import(code, app.settings) != null
-                android.widget.Toast.makeText(ctx, if (ok) "Settings imported" else "No Fitz TV sync code on the clipboard", android.widget.Toast.LENGTH_LONG).show()
-                if (ok) app.scope.launch { app.repo.refreshIfStale(force = true) }
+            SettingsGroup.PLAYBACK -> {
+                item {
+                    Row2("Player engine", engineLabel(s.engine)) {
+                        choice = Choice("Player engine", Engine.entries.map { e -> engineLabel(e) to { update { it.copy(engine = e) } } }, s.engine.ordinal)
+                    }
+                }
+                item {
+                    Row2("Xtream stream format", formatLabel(s.xtreamFormat)) {
+                        choice = Choice("Xtream stream format", XtreamFormat.entries.map { f -> formatLabel(f) to {
+                            update { it.copy(xtreamFormat = f) }; scope.launch { app.repo.refreshChannels() }; Unit
+                        } }, s.xtreamFormat.ordinal)
+                    }
+                }
+                item {
+                    Row2(
+                        "Priority categories",
+                        if (s.priorityGroups.isEmpty()) "None — streams rank by match, resolution and language"
+                        else "${s.priorityGroups.size} starred · first among equal-quality streams",
+                        "Edit",
+                    ) { editPriority = true }
+                }
+                item {
+                    Row2("Buffer ahead", "${s.bufferSeconds}s (more = fewer stalls, slower switching)") {
+                        val opts = listOf(15, 30, 45, 60)
+                        choice = Choice("Buffer ahead", opts.map { b -> "$b seconds" + (if (b == 30) " (recommended)" else "") to { update { it.copy(bufferSeconds = b) } } }, opts.indexOf(s.bufferSeconds))
+                    }
+                }
+                item {
+                    Row2("Audio boost", if (s.audioBoostDb == 0) "Off" else "+${s.audioBoostDb} dB (for quiet streams)") {
+                        val opts = listOf(0, 3, 6, 9, 12)
+                        choice = Choice("Audio boost", opts.map { d -> (if (d == 0) "Off" else "+$d dB") to { update { it.copy(audioBoostDb = d) } } }, opts.indexOf(s.audioBoostDb))
+                    }
+                }
+                item {
+                    Row2(
+                        "Fast zap",
+                        if (s.fastZap) "On — the next channel is loaded in the background when your plan has a spare stream (Xtream only)" else "Off",
+                        if (s.fastZap) "Turn off" else "Turn on",
+                    ) { update { it.copy(fastZap = !it.fastZap) } }
+                }
+                item {
+                    Row2("Catch-up to live", "${s.liveCatchUpPct.let { if (it <= 100) "Off — never changes speed" else "Up to ${it - 100}% faster" }} after buffering, to get back to the live edge. Applies from the next stream", "Change") {
+                        update { it.copy(liveCatchUpPct = listOf(100, 103, 108, 112).let { l -> l.firstOrNull { v -> v > it.liveCatchUpPct } ?: l.first() }) }
+                    }
+                }
+                item {
+                    Row2(
+                        "Fix unstable streams automatically",
+                        if (s.selfHeal) "On — a stream that keeps reconnecting is retried with another player identity, a bigger buffer and a longer wait after stalls; a fix that works is remembered for that channel"
+                        else "Off — streams reconnect the normal way",
+                        if (s.selfHeal) "Turn off" else "Turn on",
+                    ) { update { it.copy(selfHeal = !it.selfHeal) } }
+                }
+                item {
+                    Row2(
+                        "Tunnelled playback (experimental)",
+                        if (s.tunneling) "On — video and audio hardware sync directly. Turn off if you see audio drop-outs, stutter or a black picture"
+                        else "Off — few phones support it; mainly for Android TV. Applies from the next stream",
+                        if (s.tunneling) "Turn off" else "Turn on",
+                    ) { update { it.copy(tunneling = !it.tunneling) } }
+                }
+                item {
+                    Row2("User agent", s.userAgent.take(50), "Change") {
+                        choice = Choice("User agent", userAgents.map { ua -> ua.take(70) to { update { it.copy(userAgent = ua) } } }, userAgents.indexOf(s.userAgent))
+                    }
+                }
             }
-        }
-
-        item { SectionHeader("App updates") }
-        item {
-            Row2("Check for updates", updateStatusText(app, upd), if (upd is com.fitztv.update.UpdateState.Available) "Update" else "Check") {
-                val st = upd
-                scope.launch { if (st is com.fitztv.update.UpdateState.Available) app.updates.downloadAndInstall(st.release) else app.updates.check() }
+            SettingsGroup.LOOK -> {
+                item {
+                    val pal = com.fitztv.ui.components.Palettes.byId(s.theme)
+                    Row2("Colour theme", "${pal.name} — ${pal.description}") {
+                        choice = Choice("Colour theme", com.fitztv.ui.components.Palettes.all.map { p -> "${p.name} — ${p.description}" to { update { it.copy(theme = p.id) } } },
+                            com.fitztv.ui.components.Palettes.all.indexOf(pal))
+                    }
+                }
+                item {
+                    Row2(
+                        "Score cards (who scored, with stats)",
+                        if (s.scoreAnimations) "On — a short card with the scorer's stats; a flame when they're on fire. NBA, NFL and soccer" else "Off",
+                        if (s.scoreAnimations) "Turn off" else "Turn on",
+                    ) { update { it.copy(scoreAnimations = !it.scoreAnimations) } }
+                    Row2("Score in the player corner", if (s.scorePill) "On — team colours, score and clock while a game is live" else "Off", if (s.scorePill) "Turn off" else "Turn on") { update { it.copy(scorePill = !it.scorePill) } }
+                }
+                if (s.scoreAnimations) item {
+                    Row2(
+                        "Score card delay", "${s.scoreDelaySeconds} seconds — hold cards back to match how far behind real time your stream is", "Change",
+                    ) { update { it.copy(scoreDelaySeconds = listOf(0, 10, 20, 30, 45, 60, 90, 120).let { l -> l.firstOrNull { v -> v > it.scoreDelaySeconds } ?: l.first() }) } }
+                }
             }
-        }
-        item { Row2("Check automatically on startup", if (s.autoUpdateCheck) "On" else "Off") { update { it.copy(autoUpdateCheck = !it.autoUpdateCheck) } } }
-        item { Row2("Download and install updates automatically", if (s.autoUpdateInstall) "On" else "Off") { update { it.copy(autoUpdateInstall = !it.autoUpdateInstall) } } }
-        item {
-            Row2("GitHub token", if (s.githubToken.isBlank()) "Not set — needed while the Fitz-TV repo is private" else "Set (stored only on this phone)", "Edit") { editToken = true }
-        }
-
-        item { SectionHeader("Sources") }
-        if (s.sources.isEmpty()) item { Text("No sources yet.", color = Neon.TextDim) }
-        items(s.sources, key = { it.id }) { src ->
-            Row2(src.name, (if (src.type == SourceType.XTREAM) "Xtream • " else "M3U • ") + src.url, "Remove") { confirmRemove = src }
-        }
-        item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { adding = SourceType.XTREAM }, colors = ButtonDefaults.buttonColors(containerColor = Neon.Purple, contentColor = Neon.Bg)) { Text("Add Xtream login") }
-                Button(onClick = { adding = SourceType.M3U }, colors = ButtonDefaults.buttonColors(containerColor = Neon.Purple, contentColor = Neon.Bg)) { Text("Add M3U playlist") }
-                OutlinedButton(onClick = { scope.launch { app.repo.refreshIfStale(force = true) } }) { Icon(Glyph.Refresh, null, tint = Neon.Text, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Refresh", color = Neon.Text) }
+            SettingsGroup.GUIDE -> {
+                item { Row2("Time zone", "Adelaide, Australia (ACST/ACDT) — all guide and game times use this") {} }
+                item {
+                    Row2("Clock", if (s.use24h) "24-hour" else "12-hour") {
+                        choice = Choice("Clock", listOf("12-hour (7:30 pm)" to { update { it.copy(use24h = false) } }, "24-hour (19:30)" to { update { it.copy(use24h = true) } }), if (s.use24h) 1 else 0)
+                    }
+                }
+                item {
+                    val report by app.repo.guideReport.collectAsStateWithLifecycle()
+                    Row2("Refresh games & scores (sports guide)", report ?: "Not refreshed since the app opened") { scope.launch { app.repo.refreshSchedule(force = true) } }
+                }
+                item { Row2("Refresh channels & TV guide", "Provider channel list and programme guide") { scope.launch { app.repo.refreshChannels(quiet = false) } } }
+                item { Row2("Full refresh", "Games, scores, channels and TV guide (installed: build ${app.updates.currentBuild})") { scope.launch { app.repo.refreshIfStale(force = true) } } }
+                item {
+                    Row2(
+                        "YouTube API key (optional)",
+                        if (s.youtubeApiKey.isBlank()) "Not set — highlights open a YouTube search. Add a free key to open the exact video." else "Set — highlights open the video directly",
+                        "Edit",
+                    ) { editYt = true }
+                }
+                item { SectionHeader("Sports shown") }
+                item {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Sport.tabs.forEach { sp ->
+                            val shown = sp.name !in s.hiddenSports
+                            FilterChip(
+                                selected = shown, label = { Text(sp.label) }, leadingIcon = { Icon(Glyph.sport(sp), null, modifier = Modifier.size(16.dp)) },
+                                onClick = {
+                                    update { it.copy(hiddenSports = if (shown) it.hiddenSports + sp.name else it.hiddenSports - sp.name) }
+                                    scope.launch { app.repo.refreshSchedule() }
+                                },
+                                colors = FilterChipDefaults.filterChipColors(containerColor = Neon.Surface, labelColor = Neon.TextDim, selectedContainerColor = Neon.SurfaceHi, selectedLabelColor = Neon.Text),
+                            )
+                        }
+                    }
+                }
             }
-        }
-
-        item { SectionHeader("Favourite teams") }
-        item { Row2("My teams", s.favoriteTeams.sorted().joinToString(", ").ifBlank { "None" }, "Edit", onEditFavs) }
-        item {
-            Row2("Team theme", if (s.teamTheme) "On — background rotates hourly between your teams" else "Off — plain neon background") {
-                update { it.copy(teamTheme = !it.teamTheme) }
+            SettingsGroup.TEAMS -> {
+                item { Row2("My teams", s.favoriteTeams.sorted().joinToString(", ").ifBlank { "None" }, "Edit", onEditFavs) }
+                item {
+                    Row2("Team theme", if (s.teamTheme) "On — background rotates hourly between your teams" else "Off — plain background") {
+                        update { it.copy(teamTheme = !it.teamTheme) }
+                    }
+                }
             }
-        }
-
-        item { SectionHeader("Theme") }
-        item {
-            val pal = com.fitztv.ui.components.Palettes.byId(s.theme)
-            Row2("Colour theme", "${pal.name} — ${pal.description}") {
-                choice = Choice("Colour theme", com.fitztv.ui.components.Palettes.all.map { p -> "${p.name} — ${p.description}" to { update { it.copy(theme = p.id) } } },
-                    com.fitztv.ui.components.Palettes.all.indexOf(pal))
+            SettingsGroup.ALERTS -> {
+                item { Row2("My team is starting", if (s.teamStartAlerts) "On — alert when a favourite team's game begins" else "Off") { update { it.copy(teamStartAlerts = !it.teamStartAlerts) } } }
+                item { Row2("Auto-switch to my team", if (s.autoSwitchToTeam) "On — jump straight into your team's game at kick-off" else "Off — just alert me") { update { it.copy(autoSwitchToTeam = !it.autoSwitchToTeam) } } }
+                item { Row2("Score & close-game alerts", if (s.scoreAlerts) "On — when your team scores or a game goes down to the wire" else "Off") { update { it.copy(scoreAlerts = !it.scoreAlerts) } } }
             }
-        }
-
-        item { SectionHeader("Playback") }
-        item {
-            Row2("Player engine", engineLabel(s.engine)) {
-                choice = Choice("Player engine", Engine.entries.map { e -> engineLabel(e) to { update { it.copy(engine = e) } } }, s.engine.ordinal)
+            SettingsGroup.UPDATES -> {
+                item {
+                    Row2("Check for updates", updateStatusText(app, upd), if (upd is com.fitztv.update.UpdateState.Available) "Update" else "Check") {
+                        val st = upd
+                        scope.launch { if (st is com.fitztv.update.UpdateState.Available) app.updates.downloadAndInstall(st.release) else app.updates.check() }
+                    }
+                }
+                item { Row2("Check automatically on startup", if (s.autoUpdateCheck) "On" else "Off") { update { it.copy(autoUpdateCheck = !it.autoUpdateCheck) } } }
+                item { Row2("Download and install updates automatically", if (s.autoUpdateInstall) "On" else "Off") { update { it.copy(autoUpdateInstall = !it.autoUpdateInstall) } } }
+                item {
+                    Row2("GitHub token", if (s.githubToken.isBlank()) "Not set — needed while the Fitz-TV repo is private" else "Set (stored only on this phone)", "Edit") { editToken = true }
+                }
             }
-        }
-        item {
-            Row2("Xtream stream format", formatLabel(s.xtreamFormat)) {
-                choice = Choice("Xtream stream format", XtreamFormat.entries.map { f -> formatLabel(f) to {
-                    update { it.copy(xtreamFormat = f) }; scope.launch { app.repo.refreshChannels() }; Unit
-                } }, s.xtreamFormat.ordinal)
-            }
-        }
-        item {
-            Row2(
-                "Priority categories",
-                if (s.priorityGroups.isEmpty()) "None — streams rank by match, resolution and language"
-                else "${s.priorityGroups.size} starred · first among equal-quality streams",
-                "Edit",
-            ) { editPriority = true }
-        }
-        item {
-            Row2("Buffer ahead", "${s.bufferSeconds}s (more = fewer stalls, slower switching)") {
-                val opts = listOf(15, 30, 45, 60)
-                choice = Choice("Buffer ahead", opts.map { b -> "$b seconds" + (if (b == 30) " (recommended)" else "") to { update { it.copy(bufferSeconds = b) } } }, opts.indexOf(s.bufferSeconds))
-            }
-        }
-        item {
-            Row2("Audio boost", if (s.audioBoostDb == 0) "Off" else "+${s.audioBoostDb} dB (for quiet streams)") {
-                val opts = listOf(0, 3, 6, 9, 12)
-                choice = Choice("Audio boost", opts.map { d -> (if (d == 0) "Off" else "+$d dB") to { update { it.copy(audioBoostDb = d) } } }, opts.indexOf(s.audioBoostDb))
-            }
-        }
-        item {
-            var result by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-            var running by remember { androidx.compose.runtime.mutableStateOf(false) }
-            Row2("Test connection to provider", result ?: if (running) "Testing for about 15 seconds…" else "Measures speed and suggests a buffer size and how many streams you can run at once", if (running) null else "Run") {
-                if (!running) { running = true; scope.launch { result = com.fitztv.data.ConnectionTest.run(app.repo, app.settings.value); running = false } }
-            }
-        }
-        item {
-            Row2("Catch-up to live", "${s.liveCatchUpPct.let { if (it <= 100) "Off — never changes speed" else "Up to ${it - 100}% faster" }} after buffering, to get back to the live edge. Applies from the next stream", "Change") {
-                update { it.copy(liveCatchUpPct = listOf(100, 103, 108, 112).let { l -> l.firstOrNull { v -> v > it.liveCatchUpPct } ?: l.first() }) }
-            }
-        }
-        item {
-            var exported by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-            Row2(
-                "Diagnostics",
-                if (s.diagnostics) "On — keeping the last 400 player and refresh events in memory. Nothing leaves this device" else "Off — nothing is recorded",
-                if (s.diagnostics) "Turn off" else "Turn on",
-            ) { update { it.copy(diagnostics = !it.diagnostics) } }
-            Row2("Export diagnostic file", exported ?: "One .txt in Downloads: device, settings (secrets redacted) and recent events", "Export") {
-                exported = com.fitztv.data.DiagnosticsExport.export(app, app.settings.value, app.repo.channels.value.size)
-            }
-        }
-        item {
-            Row2(
-                "Score cards (who scored, with stats)",
-                if (s.scoreAnimations) "On — a short card with the scorer's stats; a flame when they're on fire. NBA, NFL and soccer" else "Off",
-                if (s.scoreAnimations) "Turn off" else "Turn on",
-            ) { update { it.copy(scoreAnimations = !it.scoreAnimations) } }
-            Row2("Score in the player corner", if (s.scorePill) "On — team colours, score and clock while a game is live" else "Off", if (s.scorePill) "Turn off" else "Turn on") { update { it.copy(scorePill = !it.scorePill) } }
-        }
-        if (s.scoreAnimations) item {
-            Row2(
-                "Score card delay", "${s.scoreDelaySeconds} seconds — hold cards back to match how far behind real time your stream is", "Change",
-            ) { update { it.copy(scoreDelaySeconds = listOf(0, 10, 20, 30, 45, 60, 90, 120).let { l -> l.firstOrNull { v -> v > it.scoreDelaySeconds } ?: l.first() }) } }
-        }
-        item {
-            Row2(
-                "Fast zap",
-                if (s.fastZap) "On — the next channel is loaded in the background when your plan has a spare stream (Xtream only)" else "Off",
-                if (s.fastZap) "Turn off" else "Turn on",
-            ) { update { it.copy(fastZap = !it.fastZap) } }
-        }
-        item {
-            Row2(
-                "Fix unstable streams automatically",
-                if (s.selfHeal) "On — a stream that keeps reconnecting is retried with another player identity, a bigger buffer and a longer wait after stalls; a fix that works is remembered for that channel"
-                else "Off — streams reconnect the normal way",
-                if (s.selfHeal) "Turn off" else "Turn on",
-            ) { update { it.copy(selfHeal = !it.selfHeal) } }
-        }
-        item {
-            Row2(
-                "Tunnelled playback (experimental)",
-                if (s.tunneling) "On — video and audio hardware sync directly. Turn off if you see audio drop-outs, stutter or a black picture"
-                else "Off — few phones support it; mainly for Android TV. Applies from the next stream",
-                if (s.tunneling) "Turn off" else "Turn on",
-            ) { update { it.copy(tunneling = !it.tunneling) } }
-        }
-        item {
-            Row2("User agent", s.userAgent.take(50), "Change") {
-                choice = Choice("User agent", userAgents.map { ua -> ua.take(70) to { update { it.copy(userAgent = ua) } } }, userAgents.indexOf(s.userAgent))
-            }
-        }
-
-        item { SectionHeader("Guide & time") }
-        item { Row2("Time zone", "Adelaide, Australia (ACST/ACDT) — all guide and game times use this") {} }
-        item {
-            Row2("Clock", if (s.use24h) "24-hour" else "12-hour") {
-                choice = Choice("Clock", listOf("12-hour (7:30 pm)" to { update { it.copy(use24h = false) } }, "24-hour (19:30)" to { update { it.copy(use24h = true) } }), if (s.use24h) 1 else 0)
-            }
-        }
-        item {
-            val report by app.repo.guideReport.collectAsStateWithLifecycle()
-            Row2("Refresh games & scores (sports guide)", report ?: "Not refreshed since the app opened") { scope.launch { app.repo.refreshSchedule(force = true) } }
-        }
-        item { Row2("Refresh channels & TV guide", "Provider channel list and programme guide") { scope.launch { app.repo.refreshChannels(quiet = false) } } }
-        item { Row2("Full refresh", "Games, scores, channels and TV guide (installed: build ${app.updates.currentBuild})") { scope.launch { app.repo.refreshIfStale(force = true) } } }
-
-        item { SectionHeader("Alerts & reminders") }
-        item { Row2("My team is starting", if (s.teamStartAlerts) "On — alert when a favourite team's game begins" else "Off") { update { it.copy(teamStartAlerts = !it.teamStartAlerts) } } }
-        item { Row2("Auto-switch to my team", if (s.autoSwitchToTeam) "On — jump straight into your team's game at kick-off" else "Off — just alert me") { update { it.copy(autoSwitchToTeam = !it.autoSwitchToTeam) } } }
-        item { Row2("Score & close-game alerts", if (s.scoreAlerts) "On — when your team scores or a game goes down to the wire" else "Off") { update { it.copy(scoreAlerts = !it.scoreAlerts) } } }
-        item {
-            val recs by com.fitztv.record.Recorder.recordings.collectAsStateWithLifecycle()
-            val free = com.fitztv.record.Recorder.dir(androidx.compose.ui.platform.LocalContext.current).usableSpace / 1e9
-            Row2("Recordings", "${recs.size} recordings • %.1f GB used • %.0f GB free (about 3–4 GB per hour of HD)".format(recs.sumOf { it.sizeBytes } / 1e9, free)) {}
-        }
-
-        item { SectionHeader("Highlights") }
-        item {
-            Row2(
-                "YouTube API key (optional)",
-                if (s.youtubeApiKey.isBlank()) "Not set — highlights open a YouTube search. Add a free key to open the exact video." else "Set — highlights open the video directly",
-                "Edit",
-            ) { editYt = true }
-        }
-
-        item { SectionHeader("Sports shown") }
-        item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Sport.tabs.forEach { sp ->
-                    val shown = sp.name !in s.hiddenSports
-                    FilterChip(
-                        selected = shown, label = { Text(sp.label) }, leadingIcon = { Icon(Glyph.sport(sp), null, modifier = Modifier.size(16.dp)) },
-                        onClick = {
-                            update { it.copy(hiddenSports = if (shown) it.hiddenSports + sp.name else it.hiddenSports - sp.name) }
-                            scope.launch { app.repo.refreshSchedule() }
-                        },
-                        colors = FilterChipDefaults.filterChipColors(containerColor = Neon.Surface, labelColor = Neon.TextDim, selectedContainerColor = Neon.SurfaceHi, selectedLabelColor = Neon.Text),
+            SettingsGroup.DIAGNOSTICS -> {
+                item {
+                    var result by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+                    var running by remember { androidx.compose.runtime.mutableStateOf(false) }
+                    Row2("Test connection to provider", result ?: if (running) "Testing for about 15 seconds…" else "Measures speed and suggests a buffer size and how many streams you can run at once", if (running) null else "Run") {
+                        if (!running) { running = true; scope.launch { result = com.fitztv.data.ConnectionTest.run(app.repo, app.settings.value); running = false } }
+                    }
+                }
+                item {
+                    var exported by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+                    Row2(
+                        "Diagnostics",
+                        if (s.diagnostics) "On — keeping the last 400 player and refresh events in memory. Nothing leaves this device" else "Off — nothing is recorded",
+                        if (s.diagnostics) "Turn off" else "Turn on",
+                    ) { update { it.copy(diagnostics = !it.diagnostics) } }
+                    Row2("Export diagnostic file", exported ?: "One .txt in Downloads: device, settings (secrets redacted) and recent events", "Export") {
+                        exported = com.fitztv.data.DiagnosticsExport.export(app, app.settings.value, app.repo.channels.value.size)
+                    }
+                }
+                item {
+                    val recs by com.fitztv.record.Recorder.recordings.collectAsStateWithLifecycle()
+                    val free = com.fitztv.record.Recorder.dir(androidx.compose.ui.platform.LocalContext.current).usableSpace / 1e9
+                    Row2("Recordings", "${recs.size} recordings • %.1f GB used • %.0f GB free (about 3–4 GB per hour of HD)".format(recs.sumOf { it.sizeBytes } / 1e9, free)) {}
+                }
+                item { SectionHeader("Privacy") }
+                item {
+                    Text(
+                        "No analytics, no crash reporting, no logging. The only traffic is your IPTV provider and the public schedule feeds " +
+                            "(ESPN, TheSportsDB) used for the guide and live stats.",
+                        color = Neon.TextDim, fontSize = 13.sp,
                     )
                 }
             }
         }
-        item { SectionHeader("Privacy") }
-        item {
-            Text(
-                "No analytics, no crash reporting, no logging. The only traffic is your IPTV provider and the public schedule feeds " +
-                    "(ESPN, TheSportsDB) used for the guide and live stats.",
-                color = Neon.TextDim, fontSize = 13.sp,
-            )
-        }
+    }
+    }
     }
 
     adding?.let { AddSourceDialog(app, it) { adding = null } }
