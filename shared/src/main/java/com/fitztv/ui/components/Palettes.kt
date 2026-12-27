@@ -63,6 +63,12 @@ object Palettes {
         0xFFF1EEFB, 0xFFA9A3BD, 0xFF6E6985, 0xFF2A2540,
     )
     val PITCH = ink("pitch", "Pitch green", "Ink black with a bright green accent", 0xFF3EE07F, 0xFF12402A)
-    val all = listOf(ESPORTS, NEON, SCOREBOARD, PITCH, MIDNIGHT, GRAPHITE, STADIUM, SUNSET)
+    val TACTICAL = Palette(
+        "tactical", "Tactical slate", "Deep slate with one bright cyan",
+        0xFF0F172A, 0xFF141E33, 0xFF1A263D, 0xFF24324D,
+        0xFF00F2FE, 0xFF0B3F50, 0xFF00F2FE, 0xFFCBD5E1, LIVE,
+        0xFFF1F5F9, 0xFFA8B5C8, 0xFF74839A, 0xFF2C3B57,
+    )
+    val all = listOf(ESPORTS, NEON, SCOREBOARD, PITCH, MIDNIGHT, GRAPHITE, STADIUM, SUNSET, TACTICAL)
     fun byId(id: String) = all.firstOrNull { it.id == id } ?: ESPORTS
 }

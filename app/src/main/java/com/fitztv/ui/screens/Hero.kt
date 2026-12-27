@@ -81,7 +81,7 @@ fun FeaturedTrio(
         settings.favoriteTeams.any { com.fitztv.data.isTeam(it, g.away, g.sport) } -> g.away
         else -> g.home
     }
-    val fanart by produceState<String?>(null, fanTeam) { value = runCatching { repo.logos.fanart(fanTeam).firstOrNull() }.getOrNull() }
+    val fanart by produceState<String?>(null, fanTeam) { value = com.fitztv.data.runSuspendCatching { repo.logos.fanart(fanTeam).firstOrNull() }.getOrNull() }
 
     Row(modifier.fillMaxWidth().height(360.dp).padding(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         NeonSurface(

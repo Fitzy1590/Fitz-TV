@@ -219,6 +219,9 @@ Media3 1.6.1 / libVLC 3.6.2. Everything below was found by reading code. Nothing
 5. Colours: keep the 8 themes, or add the slate and cyan palette from the owner's preferences as a ninth.
 6. Phone setup page (`PairingServer.page`): still the old purple-to-pink gradient, against the style rules.
 
+Owner vote 2026-12-27: 1B, 2B, 3B, 4C, 5B, 6B and all fixes. 4C (badge, no pop-up) also applies to the phone; its system
+notifications are unchanged. F5 is reported on the recording rather than cured: Android decides whether it may run.
+
 ### 8.3 Release safety (owner edit, `.github/workflows` is agent-denied)
 - [ESTABLISHED] Still open from §3.6: every push to any branch publishes the latest release.
 - [ESTABLISHED] `:shared:test` runs in `windows.yml`, a separate workflow, so a failing test does not stop `build.yml` publishing.

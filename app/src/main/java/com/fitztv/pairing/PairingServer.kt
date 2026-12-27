@@ -1,5 +1,7 @@
 package com.fitztv.pairing
 
+import com.fitztv.ui.components.Palette
+import com.fitztv.ui.components.Palettes
 import java.io.BufferedReader
 import java.io.IOException
 import java.io.InputStreamReader
@@ -21,6 +23,9 @@ import kotlin.concurrent.thread
  */
 class PairingServer(
     private val exportCode: () -> String = { "" },
+    private val palette: Palette = Palettes.ESPORTS,
+    /** The app's own typeface files ("text" / "title"), so the page matches without fetching anything from the internet. */
+    private val font: (String) -> ByteArray? = { null },
     private val onSubmit: (Map<String, String>) -> String?,
 ) {
     val token: String = SecureRandom().let { r -> (1..10).map { "abcdefghjkmnpqrstuvwxyz23456789"[r.nextInt(31)] }.joinToString("") }
@@ -66,14 +71,19 @@ class PairingServer(
         }
         val query = parse(target.substringAfter('?', ""))
         val out = sock.getOutputStream()
+        // Fonts need no token: the "Link expired" page uses them too, and must never contain the token.
+        if (method == "GET" && target.startsWith("/font/")) {
+            val bytes = font(target.removePrefix("/font/")) ?: return respond(out, 404, "")
+            return respond(out, 200, bytes, "font/ttf")
+        }
         if (query["t"] != token) return respond(out, 403, page("Link expired", "<p>Open the QR code on the TV again and rescan it.</p>"))
 
         if (method == "GET" && target.startsWith("/export")) {
             // TV -> phone: show this TV's settings as a sync code to copy into the phone app.
             val code = esc(exportCode())
             return respond(out, 200, page("Copy TV settings to your phone", """
-<p>Tap <b>Copy</b>, then in the Fitz TV phone app go to Settings › Sync › <b>Import from clipboard</b>.</p>
-<textarea id=c rows=6 style="width:100%;background:#170b2b;color:#fff;border:1px solid #7b2cbf;border-radius:10px;padding:10px" readonly>$code</textarea>
+<p>Tap <b>Copy</b>, then in the Fitz TV phone app go to Settings › Sources › <b>Import from clipboard</b>.</p>
+<textarea id=c rows=6 readonly>$code</textarea>
 <button onclick="var t=document.getElementById('c');t.select();document.execCommand('copy');this.textContent='Copied ✓'">Copy</button>
 <p class=sub>Contains your sources, logins and tokens — only paste it into your own Fitz TV app.</p></body></html>"""))
         }
@@ -87,7 +97,7 @@ class PairingServer(
             return if (error == null) respond(out, 200, page("Sent to the TV ✓", "<p>Done. The TV has saved what you sent (sources load in the background; a token triggers an update check).</p><p><a href=\"/?t=$token\">Add another</a></p>"))
             else respond(out, 200, page("Couldn't add that", "<p class=err>${esc(error)}</p>") + form(token))
         }
-        respond(out, 200, page("Fitz TV setup", "") + form(token))
+        respond(out, 200, page("Add your IPTV login", "") + form(token))
     }
 
     /** readLine() with a cap: an endless line from someone on the LAN would otherwise fill the heap. */
@@ -102,9 +112,10 @@ class PairingServer(
         }
     }
 
-    private fun respond(out: OutputStream, code: Int, body: String) {
-        val bytes = body.toByteArray(Charsets.UTF_8)
-        val head = "HTTP/1.1 $code OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\n" +
+    private fun respond(out: OutputStream, code: Int, body: String) = respond(out, code, body.toByteArray(Charsets.UTF_8), "text/html; charset=utf-8")
+
+    private fun respond(out: OutputStream, code: Int, bytes: ByteArray, type: String) {
+        val head = "HTTP/1.1 $code OK\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\n" +
             "Cache-Control: no-store\r\nConnection: close\r\n\r\n"
         out.write(head.toByteArray()); out.write(bytes); out.flush()
     }
@@ -115,17 +126,28 @@ class PairingServer(
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
+    /** ARGB to a CSS colour. */
+    private fun css(argb: Long) = "#%06x".format(argb and 0xFFFFFF)
+
     private fun page(title: String, body: String) = """<!doctype html><html><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>Fitz TV</title><style>
-body{margin:0;background:#07030f;color:#f5eeff;font:16px system-ui,sans-serif;padding:20px}
-h1{font-size:24px;margin:0 0 4px}h1 b{color:#b026ff}.sub{color:#b9a6d9;margin:0 0 18px}
-label{display:block;margin:14px 0 6px;color:#b9a6d9;font-size:14px}
-input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #7b2cbf;background:#170b2b;color:#fff;font-size:16px}
-input:focus{outline:2px solid #b026ff}.tabs{display:flex;gap:8px;margin-top:8px}
-.tabs label{flex:1;margin:0;text-align:center;padding:10px;border:1px solid #7b2cbf;border-radius:999px;color:#fff}
-.tabs input{display:none}.tabs label:has(input:checked){background:#b026ff}
-button{margin-top:22px;width:100%;padding:14px;border:0;border-radius:999px;background:linear-gradient(90deg,#b026ff,#ff2bd6);color:#fff;font-size:17px;font-weight:700}
-.err{color:#ff2e63}a{color:#3df2ff}</style></head><body><h1>FITZ <b>TV</b></h1><p class=sub>${esc(title)}</p>$body"""
+@font-face{font-family:Saira;src:url("/font/text");font-weight:400 700}
+@font-face{font-family:"Saira Condensed";src:url("/font/title");font-weight:600}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:560px;background:${css(palette.bg)};color:${css(palette.text)};font:16px Saira,system-ui,sans-serif;padding:24px 20px}
+h1{font:600 30px "Saira Condensed",Saira,sans-serif;margin:0 0 4px}h1 b{color:${css(palette.accent)};font-weight:600}
+.sub{color:${css(palette.textDim)};margin:0 0 20px}
+label{display:block;margin:16px 0 6px;color:${css(palette.textDim)};font-size:14px}
+input,textarea{width:100%;min-height:48px;padding:12px;border-radius:8px;border:1px solid ${css(palette.line)};background:${css(palette.surface)};color:${css(palette.text)};font:16px Saira,system-ui,sans-serif}
+input:focus,textarea:focus{outline:2px solid ${css(palette.accent)}}
+.tabs{display:flex;gap:8px;margin-top:8px}
+.tabs label{flex:1;margin:0;text-align:center;padding:13px 8px;border:1px solid ${css(palette.line)};border-radius:8px;color:${css(palette.text)};font-weight:600}
+.tabs input{position:absolute;opacity:0;width:0;min-height:0;padding:0}
+.tabs label:has(input:checked){background:${css(palette.accent)};border-color:${css(palette.accent)};color:${css(palette.bg)}}
+.tabs label:has(input:focus-visible){outline:2px solid ${css(palette.text)}}
+button+.sub{margin-top:12px}
+button{margin-top:24px;width:100%;min-height:52px;border:0;border-radius:8px;background:${css(palette.accent)};color:${css(palette.bg)};font:700 17px Saira,system-ui,sans-serif}
+.err{color:${css(palette.live)}}a{color:${css(palette.accent)}}</style></head><body><h1>FITZ <b>TV</b></h1><p class=sub>${esc(title)}</p>$body"""
 
     private fun form(t: String) = """<form method=post action="/?t=$t">
 <div class=tabs><label><input type=radio name=type value=xtream checked onchange=sw()> Xtream Codes</label>
@@ -136,7 +158,7 @@ button{margin-top:22px;width:100%;padding:14px;border:0;border-radius:999px;back
 <label>Password</label><input name=password type=password></div>
 <div id=m style=display:none><label>Playlist URL</label><input name=m3u placeholder="http://…/get.php?…" autocapitalize=off autocorrect=off></div>
 <label>EPG / XMLTV guide URL (optional)</label><input name=epg placeholder="http://…/xmltv.php" autocapitalize=off autocorrect=off>
-<label>Sync code from the Fitz TV phone app (optional — Settings › Sync › Copy for TV; brings everything across)</label>
+<label>Sync code from the Fitz TV phone app (optional — Settings › Sources › Copy settings for TV; brings everything across)</label>
 <input name=sync autocapitalize=off autocorrect=off placeholder="FITZTV1:…">
 <label>GitHub token for app updates (optional — paste <b>github_pat_…</b>; you can leave the source fields empty)</label>
 <input name=github_token type=password autocapitalize=off autocorrect=off placeholder="github_pat_…">

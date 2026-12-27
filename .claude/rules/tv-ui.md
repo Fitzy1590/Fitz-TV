@@ -15,8 +15,8 @@ paths: ["app/src/main/java/**/*.kt"]
 - D-pad memory: wrap channel/category lists (rows/columns of focusables) in
   `Modifier.focusRestorer()` so returning restores the last focused item and scroll position;
   no focus traps (↑ reaches top nav, Back exits).
-- Banners and alerts never take focus or a key press the viewer meant for something else (known breach: `AlertBanner`, `SPEC.md` §8).
-- State made during composition is wrapped in `remember` (known breach: `GridGuide` `nowTick`).
+- Banners and alerts never take focus or a key press the viewer meant for something else. Alerts wait behind the Alerts badge (owner vote 4C, `AlertsDialog`).
+- State made during composition is wrapped in `remember`.
 - Initial focus: each screen/dialog requests focus on its first meaningful element
   (`LaunchedEffect { runCatching { requester.requestFocus() } }`).
 - Overscan-safe: 48dp horizontal page padding; text ≥ 12sp; tabular figures for scores/times.

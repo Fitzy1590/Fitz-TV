@@ -21,7 +21,7 @@ Audit detail and history: `SPEC.md`. Windows: `windows/SPEC.md`.
 | Recording, alerts, updates | `core/…/record`, `core/…/alerts`, `core/…/update` |
 | TV screens, player, phone setup | `app/src/main/java/com/fitztv/ui`, `app/…/player`, `app/…/pairing` |
 | Phone screens, player | `mobile/src/main/java/com/fitztv/mobile/ui`, `mobile/…/player` |
-| Themes | `shared/…/ui/components/Palettes.kt` |
+| Themes, settings groups | `shared/…/ui/components/Palettes.kt`, `SettingsGroup.kt` |
 
 ## Playback path
 Game card, `Repository.route` (ranked streams), `PlaybackQueue`, player activity, `PlaybackController`, `PlaybackEngine`

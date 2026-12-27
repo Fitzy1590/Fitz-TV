@@ -15,7 +15,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -182,10 +181,7 @@ class PlayerActivity : ComponentActivity() {
         lifecycleScope.launch {
             app.alerts.events.collect { a ->
                 if (a.game.id == PlaybackQueue.gameId) return@collect
-                if (a.kind == com.fitztv.alerts.AppAlert.Kind.TEAM_STARTING && app.settings.value.autoSwitchToTeam) { playGame(a.game); return@collect }
-                alert.value = a
-                delay(12_000)
-                if (alert.value == a) alert.value = null
+                if (a.kind == com.fitztv.alerts.AppAlert.Kind.TEAM_STARTING && app.settings.value.autoSwitchToTeam) { playGame(a.game) }
             }
         }
         lifecycleScope.launch {
@@ -209,7 +205,6 @@ class PlayerActivity : ComponentActivity() {
                     onRecord = ::recordNow,
                     onPip = ::enterPip,
                     pipFlow = inPip,
-                    alertFlow = alert,
                     clipFlow = clipPlaying,
                     onClipDone = ::closeClip,
                     onStatsPage = { statsPageName.value = it },
@@ -286,9 +281,6 @@ class PlayerActivity : ComponentActivity() {
             playIndex(0)
         }
     }
-
-    /** Score / reminder banner: OK while it's showing switches to that game. */
-    private val alert = MutableStateFlow<com.fitztv.alerts.AppAlert?>(null)
 
     private fun openMultiview() {
         val q = PlaybackQueue.channels
@@ -384,7 +376,6 @@ class PlayerActivity : ComponentActivity() {
                     overlay.update { it.copy(panel = Panel.CHANNELS) }; return true
                 }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                    alert.value?.let { a -> alert.value = null; playGame(a.game); return true }
                     // OK opens the playback controls (pause, ±3 s, from start, live, stats).
                     overlay.update { it.copy(panel = Panel.CONTROLS) }; showInfo()
                     return true
@@ -442,7 +433,6 @@ private fun PlayerScreen(
     onRecord: () -> Unit,
     onPip: () -> Unit,
     pipFlow: MutableStateFlow<Boolean>,
-    alertFlow: MutableStateFlow<com.fitztv.alerts.AppAlert?>,
     clipFlow: MutableStateFlow<com.fitztv.sports.Clip?>,
     onClipDone: () -> Unit,
     onStatsPage: (String) -> Unit,
@@ -470,6 +460,8 @@ private fun PlayerScreen(
         PlaybackQueue.gameId?.let { id -> games.firstOrNull { it.id == id } } ?: st.channel?.let { app.repo.gameFor(it) }
     }
 
+    // Back closes Stats before it leaves the game; an open panel closes first.
+    BackHandler(enabled = ov.panel == Panel.NONE && ov.stats && game != null) { onToggleStats() }
     BackHandler(enabled = ov.panel != Panel.NONE) { onClosePanel() }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -555,21 +547,13 @@ private fun PlayerScreen(
         val clip by clipFlow.collectAsStateWithLifecycle()
         clip?.let { c -> ClipOverlay(c, onDone = onClipDone, modifier = Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 40.dp).width(880.dp)) }
 
-        // ---- alert banner (OK = watch) -------------------------------------------------------------
-        val al by alertFlow.collectAsStateWithLifecycle()
-        al?.let { a ->
-            Row(
-                Modifier.align(Alignment.TopCenter).padding(top = 24.dp)
-                    .background(Neon.Bg.copy(alpha = 0.9f), RoundedCornerShape(12.dp))
-                    .border(1.dp, Neon.Line, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(a.text, color = Neon.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(16.dp))
-                Text("OK to watch", color = Neon.TextDim, fontSize = 13.sp)
-            }
-        }
+        // ---- alerts badge (never takes a key; shows with the info bar) ----------------------------
+        val unread by app.alerts.unread.collectAsStateWithLifecycle()
+        if (unread > 0 && ov.info && ov.panel == Panel.NONE && !ov.stats) Text(
+            com.fitztv.alerts.AlertInbox.label(unread) + "   ·   ◀ live games", color = Neon.Text, fontSize = 13.sp,
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 27.dp)
+                .background(Neon.Bg.copy(alpha = 0.8f), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+        )
 
         // ---- paused badge ---------------------------------------------------------------------
         if (st.paused) {
@@ -702,36 +686,60 @@ private fun TransportBar(
         }
         val moments by controller.moments.collectAsStateWithLifecycle()
         TimelineRow(st, moments)
-        // Ten buttons: a row that scrolls with the remote rather than squeezing the labels.
-        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Go live joins the main row once you are behind, and stays until the bar closes so the highlight never loses its button.
+        val behind = st.mode == PlayMode.ARCHIVE || (st.mode == PlayMode.LIVE && st.timeline.let { it.seekable && it.durationMs - it.positionMs >= 5_000 })
+        var showLive by remember { androidx.compose.runtime.mutableStateOf(behind) }
+        LaunchedEffect(behind) { if (behind) showLive = true }
+        var more by remember { androidx.compose.runtime.mutableStateOf(false) }
+        val moreButton = remember { FocusRequester() }
+        val firstExtra = remember { FocusRequester() }
+        fun closeMore() { runCatching { moreButton.requestFocus() }; more = false }
+        BackHandler(enabled = more) { closeMore() }
+        LaunchedEffect(more) { if (more) { delay(50); runCatching { firstExtra.requestFocus() } } }
+        TransportRow {
             TransportButton(if (st.paused) "Play" else "Pause", { controller.togglePause() }, Modifier.focusRequester(play), icon = if (st.paused) G.Play else G.Pause)
             TransportButton("3s", { controller.skip(-3_000) }, icon = G.Back)
             TransportButton("3s", { controller.skip(3_000) }, icon = G.Forward)
             TransportButton("From start", onFromStart, icon = G.Start)
-            if (st.mode == PlayMode.ARCHIVE && moments.isNotEmpty()) {
-                TransportButton("Prev moment", { controller.jumpMoment(false) }, icon = G.Back)
-                TransportButton("Next moment", { controller.jumpMoment(true) }, icon = G.Forward)
-            }
-            TransportButton(if (st.mode == PlayMode.LIVE && st.timeline.let { !it.seekable || it.durationMs - it.positionMs < 5_000 }) "Live" else "Go live", { controller.goLive() }, icon = G.GoLive)
+            if (showLive) TransportButton(if (behind) "Go live" else "Live", { controller.goLive() }, icon = G.GoLive)
             if (game != null) TransportButton("Stats", onStats, icon = G.Stats)
-            TransportButton("Multiview", onMultiview, icon = G.Multiview)
-            TransportButton("PiP", onPip, icon = G.Tv)
-            var preferred by remember(st.channel?.id) { androidx.compose.runtime.mutableStateOf(controller.isUpvoted()) }
-            TransportButton(if (preferred) "Category on" else "Prefer category", {
-                val msg = controller.toggleUpvote(); preferred = controller.isUpvoted(); controller.flash(msg)
-            }, icon = G.Star)
-            if (st.mode == PlayMode.LIVE) TransportButton("Record", onRecord, icon = G.Record)
+            TransportButton(if (more) "Less" else "More", { if (more) closeMore() else more = true }, Modifier.focusRequester(moreButton))
         }
-        // Audio sync: nudge the sound against the picture; remembered for this channel.
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            var offset by remember { androidx.compose.runtime.mutableIntStateOf(controller.audioOffsetMs()) }
-            Text("Audio sync", fontSize = 15.sp, color = Neon.TextDim)
-            TransportButton("Earlier", { controller.adjustAudioOffset(-20); offset = controller.audioOffsetMs() }, icon = G.Back)
-            Text(if (offset == 0) "In sync (0 ms)" else "${if (offset > 0) "+" else ""}$offset ms", fontSize = 16.sp, color = Neon.Text, style = com.fitztv.ui.components.Tabular, modifier = Modifier.width(120.dp))
-            TransportButton("Later", { controller.adjustAudioOffset(20); offset = controller.audioOffsetMs() }, icon = G.Forward)
-            if (offset != 0) TransportButton("Reset", { controller.adjustAudioOffset(0); offset = 0 })
+        if (more) {
+            TransportRow {
+                TransportButton("Multiview", onMultiview, Modifier.focusRequester(firstExtra), icon = G.Multiview)
+                TransportButton("PiP", onPip, icon = G.Tv)
+                if (st.mode == PlayMode.LIVE) TransportButton("Record", onRecord, icon = G.Record)
+                var preferred by remember(st.channel?.id) { androidx.compose.runtime.mutableStateOf(controller.isUpvoted()) }
+                TransportButton(if (preferred) "Category on" else "Prefer category", {
+                    val msg = controller.toggleUpvote(); preferred = controller.isUpvoted(); controller.flash(msg)
+                }, icon = G.Star)
+                if (!showLive && st.mode == PlayMode.LIVE) TransportButton("Go live", { controller.goLive() }, icon = G.GoLive)
+                if (st.mode == PlayMode.ARCHIVE && moments.isNotEmpty()) {
+                    TransportButton("Prev moment", { controller.jumpMoment(false) }, icon = G.Back)
+                    TransportButton("Next moment", { controller.jumpMoment(true) }, icon = G.Forward)
+                }
+            }
+            // Audio sync: nudge the sound against the picture; remembered for this channel.
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                var offset by remember { androidx.compose.runtime.mutableIntStateOf(controller.audioOffsetMs()) }
+                Text("Audio sync", fontSize = 15.sp, color = Neon.TextDim)
+                TransportButton("Earlier", { controller.adjustAudioOffset(-20); offset = controller.audioOffsetMs() }, icon = G.Back)
+                Text(if (offset == 0) "In sync (0 ms)" else "${if (offset > 0) "+" else ""}$offset ms", fontSize = 16.sp, color = Neon.Text, style = com.fitztv.ui.components.Tabular, modifier = Modifier.width(120.dp))
+                TransportButton("Later", { controller.adjustAudioOffset(20); offset = controller.audioOffsetMs() }, icon = G.Forward)
+                if (offset != 0) TransportButton("Reset", { controller.adjustAudioOffset(0); offset = 0 })
+            }
         }
     }
+}
+
+/** One row of buttons; scrolls with the remote if large text makes it wider than the screen. */
+@Composable
+private fun TransportRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = content,
+    )
 }
 
 @Composable

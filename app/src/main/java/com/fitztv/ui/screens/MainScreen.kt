@@ -68,6 +68,9 @@ fun MainScreen(app: FitzApp) {
     var section by rememberSaveable { mutableStateOf(if (settings.sources.isEmpty()) Section.SETTINGS else Section.HOME) }
     var sport by rememberSaveable { mutableStateOf<Sport?>(null) }
     var pickerFor by remember { mutableStateOf<Game?>(null) }
+    var showAlerts by remember { mutableStateOf(false) }
+    val alerts by app.alerts.inbox.collectAsStateWithLifecycle()
+    val unread by app.alerts.unread.collectAsStateWithLifecycle()
     var editFavs by remember { mutableStateOf(false) }
     var teamFor by remember { mutableStateOf<String?>(null) }
     var replayFor by remember { mutableStateOf<Game?>(null) }
@@ -120,6 +123,11 @@ fun MainScreen(app: FitzApp) {
                             modifier = if (s == section) Modifier.focusRequester(firstFocus) else Modifier,
                         )
                     }
+                    // Last in the row, so nothing moves under the highlight when the first alert arrives.
+                    if (alerts.isNotEmpty()) NeonButton(
+                        com.fitztv.alerts.AlertInbox.label(unread), onClick = { showAlerts = true }, selected = unread > 0,
+                        icon = if (unread > 0) com.fitztv.ui.components.Glyph.BellOn else com.fitztv.ui.components.Glyph.Bell,
+                    )
                 }
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
@@ -177,42 +185,21 @@ fun MainScreen(app: FitzApp) {
         leagueFor?.let { l -> LeagueHub(l, settings, onDismiss = { leagueFor = null }, onGame = { leagueFor = null; playGame(it) }, onPick = { pickerFor = it }, onReplay = { replayFor = it }) }
         replayFor?.let { g -> GameHub(app, g, startReplays = true, onGame = { replayFor = null; playGame(it) }, onDismiss = { replayFor = null }) }
         UpdatePrompt(app)
-        AlertBanner(app, Modifier.align(Alignment.TopCenter).padding(top = 20.dp))
+        AutoSwitch(app)
+        if (showAlerts) AlertsDialog(app, onGame = playGame, onDone = { showAlerts = false })
         pickerFor?.let { g ->
             GameHub(app, g, startReplays = false, onGame = { pickerFor = null; playGame(it) }, onDismiss = { pickerFor = null })
         }
     }
 }
 
-
-/** Reminder / score alerts on the home screens; select to watch. Auto-switches if enabled. */
+/** Kick-off with auto-switch on: go straight to the team's game. Everything else waits behind the Alerts badge. */
 @Composable
-fun AlertBanner(app: FitzApp, modifier: Modifier) {
+private fun AutoSwitch(app: FitzApp) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var current by remember { mutableStateOf<com.fitztv.alerts.AppAlert?>(null) }
     LaunchedEffect(Unit) {
         app.alerts.events.collect { a ->
-            if (a.kind == com.fitztv.alerts.AppAlert.Kind.TEAM_STARTING && app.settings.value.autoSwitchToTeam) {
-                com.fitztv.player.Launcher.play(context, a.game); return@collect
-            }
-            current = a
-            delay(15_000)
-            if (current == a) current = null
+            if (a.kind == com.fitztv.alerts.AppAlert.Kind.TEAM_STARTING && app.settings.value.autoSwitchToTeam) com.fitztv.player.Launcher.play(context, a.game)
         }
     }
-    val a = current ?: return
-    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(a) { runCatching { focus.requestFocus() } }
-    com.fitztv.ui.components.NeonSurface(
-        onClick = { current = null; scope.launch { com.fitztv.player.Launcher.play(context, a.game) } },
-        modifier = modifier.focusRequester(focus), radius = 12.dp, selected = true,
-    ) {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(a.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Neon.Text)
-            Spacer(Modifier.width(16.dp))
-            Text("OK to watch · Back to dismiss", fontSize = 13.sp, color = Neon.TextDim)
-        }
-    }
-    androidx.activity.compose.BackHandler { current = null }
 }

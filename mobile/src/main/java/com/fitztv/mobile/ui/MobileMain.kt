@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -94,6 +94,7 @@ fun MobileMain(app: FitzApp) {
     var tab by rememberSaveable { mutableStateOf(if (settings.sources.isEmpty()) Tab.SETTINGS else Tab.HOME) }
     var sport by rememberSaveable { mutableStateOf<Sport?>(null) }
     var pickerFor by remember { mutableStateOf<Game?>(null) }
+    var showAlerts by remember { mutableStateOf(false) }
     var editFavs by remember { mutableStateOf(false) }
     var teamFor by remember { mutableStateOf<String?>(null) }
     var replayFor by remember { mutableStateOf<Game?>(null) }
@@ -150,6 +151,7 @@ fun MobileMain(app: FitzApp) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("FITZ TV", fontFamily = SairaCondensed, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Neon.Text)
                     Spacer(Modifier.weight(1f))
+                    AlertsBell(app) { showAlerts = true }
                     androidx.compose.material3.IconButton(onClick = { searching = !searching }) {
                         Icon(if (searching) Icons.Outlined.Close else Icons.Outlined.Search, "Search", tint = Neon.Text)
                     }
@@ -197,7 +199,8 @@ fun MobileMain(app: FitzApp) {
     leagueFor?.let { l -> LeagueHub(l, settings, onDismiss = { leagueFor = null }, onGame = { leagueFor = null; playGame(it) }, onPick = { pickerFor = it }, onReplay = { replayFor = it }) }
     replayFor?.let { g -> GameHub(app, g, startReplays = true, onGame = { replayFor = null; playGame(it) }, onDismiss = { replayFor = null }) }
     UpdatePrompt(app)
-    AlertBanner(app)
+    AlertEffects(app)
+    if (showAlerts) AlertsSheet(app, onGame = playGame, onDone = { showAlerts = false })
 }
 
 @Composable
@@ -226,20 +229,13 @@ private fun SportChip(text: String, selected: Boolean, icon: androidx.compose.ui
 }
 
 
-/** Reminder / score alerts on the main screens (tap to watch); auto-switch if enabled. */
+/** Kick-off with auto-switch on: go straight to the team's game. Other alerts wait behind the bell. */
 @Composable
-fun AlertBanner(app: FitzApp) {
+private fun AlertEffects(app: FitzApp) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var current by remember { mutableStateOf<com.fitztv.alerts.AppAlert?>(null) }
     LaunchedEffect(Unit) {
         app.alerts.events.collect { a ->
-            if (a.kind == com.fitztv.alerts.AppAlert.Kind.TEAM_STARTING && app.settings.value.autoSwitchToTeam) {
-                com.fitztv.player.Launcher.play(context, a.game); return@collect
-            }
-            current = a
-            delay(15_000)
-            if (current == a) current = null
+            if (a.kind == com.fitztv.alerts.AppAlert.Kind.TEAM_STARTING && app.settings.value.autoSwitchToTeam) com.fitztv.player.Launcher.play(context, a.game)
         }
     }
     // Android 13+: allow notifications so alerts also reach you outside the app.
@@ -251,13 +247,38 @@ fun AlertBanner(app: FitzApp) {
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) permLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
-    val a = current ?: return
-    androidx.compose.material3.Snackbar(
-        action = { androidx.compose.material3.TextButton(onClick = { current = null; scope.launch { com.fitztv.player.Launcher.play(context, a.game) } }) { Text("WATCH", color = Neon.Cyan) } },
-        dismissAction = { androidx.compose.material3.TextButton(onClick = { current = null }) { Icon(Glyph.Remove, "Dismiss", tint = Neon.TextDim) } },
-        containerColor = Neon.Bg2, contentColor = Neon.Text,
-        modifier = Modifier.padding(12.dp).statusBarsPaddingCompat(),
-    ) { Text(a.text, fontWeight = FontWeight.SemiBold) }
 }
 
-private fun Modifier.statusBarsPaddingCompat() = this.then(Modifier.statusBarsPadding())
+/** Bell in the header with the number of new alerts; hidden until there is one. */
+@Composable
+private fun AlertsBell(app: FitzApp, onOpen: () -> Unit) {
+    val list by app.alerts.inbox.collectAsStateWithLifecycle()
+    val unread by app.alerts.unread.collectAsStateWithLifecycle()
+    if (list.isEmpty()) return
+    androidx.compose.material3.IconButton(onClick = onOpen) {
+        androidx.compose.material3.BadgedBox(badge = {
+            if (unread > 0) androidx.compose.material3.Badge(containerColor = Neon.Purple, contentColor = Neon.Bg) { Text("$unread") }
+        }) { Icon(if (unread > 0) Glyph.BellOn else Glyph.Bell, com.fitztv.alerts.AlertInbox.label(unread), tint = Neon.Text) }
+    }
+}
+
+/** Recent alerts, newest first; tap one to watch that game. */
+@Composable
+private fun AlertsSheet(app: FitzApp, onGame: (Game) -> Unit, onDone: () -> Unit) {
+    val list by app.alerts.inbox.collectAsStateWithLifecycle()
+    LaunchedEffect(list) { app.alerts.markSeen() }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDone, containerColor = Neon.Bg2,
+        title = { Text("Alerts") },
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(list) { a ->
+                    NeonCard({ onDone(); onGame(a.game) }, Modifier.fillMaxWidth()) {
+                        Text(a.text, color = Neon.Text, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDone) { Text("Close", color = Neon.Purple) } },
+    )
+}

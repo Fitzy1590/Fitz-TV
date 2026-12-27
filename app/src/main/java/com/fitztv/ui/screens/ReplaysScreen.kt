@@ -142,8 +142,8 @@ private fun RecordingCard(r: com.fitztv.record.Recording) {
                 fontSize = 12.sp, color = when (r.status) { "recording" -> Neon.Live; "done" -> Neon.Text; else -> Neon.TextDim },
             )
             Text(
-                if (confirm) (if (r.status == "recording" || r.status == "scheduled") "Hold OK again to stop" else "Hold OK again to delete") else "Hold OK: stop / delete",
-                fontSize = 12.sp, color = Neon.TextFaint,
+                if (confirm) (if (r.status == "recording" || r.status == "scheduled") "Hold OK again to stop" else "Hold OK again to delete") else r.note ?: "Hold OK: stop / delete",
+                fontSize = 12.sp, color = Neon.TextFaint, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
     }

@@ -156,7 +156,7 @@ fun FeaturedTrio(items: List<Game>, settings: AppSettings, onWatch: (Game) -> Un
     val g = items[0]
     val repo = FitzApp.instance.repo
     val team = if (settings.favoriteTeams.any { com.fitztv.data.isTeam(it, g.away, g.sport) }) g.away else g.home
-    val fanart by produceState<String?>(null, team) { value = runCatching { repo.logos.fanart(team).firstOrNull() }.getOrNull() }
+    val fanart by produceState<String?>(null, team) { value = com.fitztv.data.runSuspendCatching { repo.logos.fanart(team).firstOrNull() }.getOrNull() }
     val zone = settings.zone()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)).background(Neon.Bg2)

@@ -70,9 +70,9 @@ class Updater(
             Http.bulk.newCall(request("https://api.github.com/repos/$REPO/releases/latest", "application/vnd.github+json")).execute().use { r ->
                 when {
                     r.code == 404 && settings.value.githubToken.isBlank() ->
-                        return@runCatching UpdateState.Error("Can't see releases: the repo is private. Add a GitHub token in Settings › App updates.")
+                        return@runCatching UpdateState.Error("Can't see releases: the repo is private. Add a GitHub token in Settings › Updates.")
                     r.code == 401 || r.code == 403 || r.code == 404 ->
-                        return@runCatching UpdateState.Error("GitHub refused the request (HTTP ${r.code}). Check the token in Settings › App updates.")
+                        return@runCatching UpdateState.Error("GitHub refused the request (HTTP ${r.code}). Check the token in Settings › Updates.")
                     !r.isSuccessful -> return@runCatching UpdateState.Error("GitHub error (HTTP ${r.code})")
                 }
                 val o = json.parseToJsonElement(r.body!!.string()) as JsonObject

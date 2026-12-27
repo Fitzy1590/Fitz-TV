@@ -52,7 +52,14 @@ fun QrSetupDialog(app: FitzApp, onDone: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
 
     val server = remember {
-        PairingServer(exportCode = { com.fitztv.data.SyncCode.export(app.settings.value) }) { form ->
+        PairingServer(
+            exportCode = { com.fitztv.data.SyncCode.export(app.settings.value) },
+            palette = Neon.palette,
+            font = { name ->
+                when (name) { "text" -> com.fitztv.core.R.font.saira_variable; "title" -> com.fitztv.core.R.font.saira_condensed_semibold; else -> null }
+                    ?.let { id -> app.resources.openRawResource(id).use { it.readBytes() } }
+            },
+        ) { form ->
             // Phone -> TV: full settings sync code.
             form["sync"].orEmpty().trim().takeIf { it.isNotEmpty() }?.let { code ->
                 if (com.fitztv.data.SyncCode.import(code, app.settings) == null) return@PairingServer "That sync code isn't valid — copy it again from the phone app"

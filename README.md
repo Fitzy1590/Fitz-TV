@@ -1,6 +1,6 @@
 # Fitz TV
 
-A sports-only IPTV app for Android TV, built for the **NVIDIA Shield**, with a neon purple interface.
+A sports-only IPTV app for Android TV, built for the **NVIDIA Shield**, with a dark, poster-style interface.
 
 ## Features
 
@@ -9,12 +9,12 @@ A sports-only IPTV app for Android TV, built for the **NVIDIA Shield**, with a n
 - **Internationals:** international cricket (Tests, ODIs, T20Is, ICC events), soccer friendlies, World Cup qualifiers, Asian Cup, World Cup and FIBA basketball appear in their sport tabs and the guide like any league (Nations League and European qualifiers when live).
 - **Live now:** the first row on All and on every sport tab. It shows every live game across the top leagues: NBA, NBL, NFL, BBL, AFL, EPL, A-League, LaLiga, Serie A, Bundesliga, Ligue 1, MLS, Champions/Europa League, NHL, MLB, NRL and UFC. Leagues outside your guide only appear here while live, or when one of your teams is playing. New games appear within a couple of minutes of starting.
 - **Team logos:** collected from every schedule and team list. Any that are still missing are looked up by name on TheSportsDB, then saved on the device.
-- **Team theme:** the background rotates hourly between your teams' photos (from TheSportsDB), dimmed under a neon tint. It's a single cached image, so it doesn't slow anything down. You can turn it off in Settings.
+- **Team theme:** the background rotates hourly between your teams' photos (from TheSportsDB), dimmed behind the page. It's a single cached image, so it doesn't slow anything down. You can turn it off in Settings.
 - **Favourite teams:** choose from the full team list of every supported league, with search and league filters. a ★ My teams panel on the home screen and in the player, showing each team's live score or next game. It starts with the Houston Rockets, Manchester United and the Green Bay Packers; edit the list in Settings.
-- **Live stats:** press OK while watching a game for a side panel with the score by period, team stats, leaders and latest plays. It updates every 15 seconds.
+- **Live stats:** press **Info**, or OK › **Stats**, while watching a game for a side panel with the score by period, team stats, leaders and latest plays. It updates every 15 seconds.
 - **Sport switcher:** NBA, NBL, NFL, BBL, AFL and Soccer (Premier League and cups, for Man United). Others (NRL, NHL, MLB, UFC, F1, tennis, golf) can be switched on in Settings.
-- **TV guide:** fixtures for yesterday, today and the next 6 days, shown in your **local time**. It refreshes once a day (about 5am) and whenever the app opens on a new day. Live scores refresh every 90 seconds while the guide is on screen.
-- **Themes:** Settings › Colour theme: Midnight (default), Graphite, Stadium, Sunset or the original Neon Purple. Settings options open a list to pick from.
+- **TV guide:** fixtures for yesterday, today and the next 6 days, shown in your **local time**. Games refresh when they are stale; the full channel list and programme guide refresh daily (about 5am). Live scores refresh every 90 seconds while the guide is on screen.
+- **Themes:** Settings › Look & scores: Esports teal (default), Violet night, Scoreboard, Pitch green, Midnight, Graphite, Stadium, Sunset or Tactical slate. Settings options open a list to pick from.
 - **Stream ranking:** among streams that are definitely the right game:
   1. resolution (4K, then 1080p, then 720p, then SD);
   2. 50/60 fps ahead of 25/30;
@@ -44,7 +44,7 @@ A sports-only IPTV app for Android TV, built for the **NVIDIA Shield**, with a n
   - **Full replay** (catch-up / on-demand library);
   - **Highlights**, **Extended highlights** and, for NBA/NFL, **Condensed game** on YouTube;
   - **ESPN clips**, which play inside the app.
-  With an optional free YouTube Data API key (Settings › Highlights) the exact video opens in the YouTube app; without one, YouTube opens on a search for that game and date.
+  With an optional free YouTube Data API key (Settings › Guide) the exact video opens in the YouTube app; without one, YouTube opens on a search for that game and date.
 - **Quick channels (always shown):** Fox Footy and Fox Sports News on Home, Fox Footy on AFL, **NBA TV** and the **Houston Rockets' channel** (Space City Home Network) on NBA, **NFL Network** and **NFL RedZone** on NFL. Each plays the best copy in your sources, with the others as backups.
 - **Pause / ±3 seconds / play from start / go live** work on any stream that can seek:
   - provider catch-up (Xtream *TV archive*, M3U `catchup=`): full rewind, and play from start of the game;
@@ -66,9 +66,8 @@ A sports-only IPTV app for Android TV, built for the **NVIDIA Shield**, with a n
 - **Recording (DVR):** ⏺ in the player records the game until its expected finish; *Record* on an upcoming game schedules it. Recordings are saved on the device (about 3–4 GB per hour of HD) and appear in **Replays › My recordings** (you can watch while it's still recording). Each recording uses one connection to your IPTV provider.
 - **Reminders & alerts:**
   - 🔔 *Remind me* on upcoming games.
-  - A pop-up when your teams start, with optional auto-switch.
-  - Banners when your team scores or a game is close in its final minutes.
-  - The pop-up or banner offers *Watch*.
+  - Alerts when your teams start (with optional auto-switch), when they score, and when a game is close in its final minutes.
+  - No pop-ups: an **Alerts** badge in the top bar (the bell on the phone) counts new ones and opens the list. Pick one to watch that game.
   - Alerts only run while the app is open; on the phone they also appear as notifications.
 
 ## Guide grid, search, sync, screensaver, home row
@@ -76,10 +75,10 @@ A sports-only IPTV app for Android TV, built for the **NVIDIA Shield**, with a n
 - **TV grid guide:** Guide › *TV grid* shows the classic channel × time grid from your provider's EPG. On now = watch; finished = catch-up from the start (if the channel has it); upcoming = hold OK / long-press to record.
 - **Search:** 🔍 on the TV, or the magnifier on the phone. Covers teams (hold or long-press to add to My teams), games, channels and replays.
 - **Sync Shield ↔ phone:**
-  - **Phone → TV:** phone Settings › *Copy settings for TV*, then on the Shield Settings › *Sync* › scan the QR and paste into *Sync code*.
-  - **TV → phone:** scan the Shield's QR › *Copy this TV's settings* › Copy, then phone Settings › *Import from clipboard*.
+  - **Phone → TV:** phone Settings › Sources › *Copy settings for TV*, then on the Shield Settings › Sources › *Sync* › scan the QR and paste into *Sync code*.
+  - **TV → phone:** scan the Shield's QR › *Copy this TV's settings* › Copy, then phone Settings › Sources › *Import from clipboard*.
   - Sources and favourites are merged, not replaced.
-- **Live-scores screensaver (Shield):** Settings › Device Preferences › Screen saver › **Fitz TV live scores**. A neon clock, live games (your teams first) and your teams' next games; refreshes every minute and drifts to avoid burn-in.
+- **Live-scores screensaver (Shield):** Settings › Device Preferences › Screen saver › **Fitz TV live scores**. A clock, live games (your teams first) and your teams' next games; refreshes every minute and drifts to avoid burn-in.
 - **Android TV home row (Shield):** a *Fitz TV – My teams & live* row on the home screen with your teams' live and upcoming games plus the big live games; select one to start watching. If it doesn't appear, use *Customize channels* on the home screen.
 
 ## Remote controls (player)
@@ -89,7 +88,7 @@ A sports-only IPTV app for Android TV, built for the **NVIDIA Shield**, with a n
 | ▲ / ▼ (or CH+/CH−) | Previous / next channel |
 | ◀ | Other games live now (your teams first) |
 | ▶ (or Menu) | Ranked streams for the current game (best first) |
-| OK | Playback controls: Start • ⟲3s • Pause • 3s⟳ • Go live • Stats |
+| OK | Playback controls: Pause • 3s back • 3s forward • From start • Go live (when behind) • Stats • More |
 | ⏯ / ⏪ / ⏩ | Pause/play, back/forward 3 seconds (hold to repeat) |
 | ◀ / ▶ while stats are open | Switch stats page (Summary / Players / Line-ups) |
 | Info | Toggle the see-through live stats panel |
