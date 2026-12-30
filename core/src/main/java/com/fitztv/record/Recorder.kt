@@ -126,11 +126,13 @@ object Recorder {
         val file = File(rec.file)
         var urlIndex = 0
         var failures = 0
+        // Kept across retries, so a reconnect doesn't record the same HLS segments twice.
+        val seen = LinkedHashSet<String>()
         FileOutputStream(file, true).use { out ->
             while (isActive() && System.currentTimeMillis() < rec.endMillis && urlIndex < urls.size) {
                 val url = urls[urlIndex]
                 val ok = runCatching {
-                    if (url.substringBefore('?').endsWith(".m3u8", true)) recordHls(url, ua, out, rec.endMillis, isActive)
+                    if (url.substringBefore('?').endsWith(".m3u8", true)) recordHls(url, ua, out, rec.endMillis, seen, isActive)
                     else recordTs(url, ua, out, rec.endMillis, isActive)
                 }.getOrElse { if (it is CancellationException) throw it; false }
                 update(id) { it.copy(sizeBytes = file.length()) }
@@ -161,9 +163,8 @@ object Recorder {
     }
 
     /** Polls an HLS playlist and appends each new segment (TS segments concatenate cleanly). */
-    private suspend fun recordHls(url: String, ua: String, out: FileOutputStream, end: Long, active: () -> Boolean): Boolean {
+    private suspend fun recordHls(url: String, ua: String, out: FileOutputStream, end: Long, seen: LinkedHashSet<String>, active: () -> Boolean): Boolean {
         var media = url
-        val seen = LinkedHashSet<String>()
         while (active() && System.currentTimeMillis() < end) {
             val text = Http.getString(media, ua)
             if (text.contains("#EXT-X-STREAM-INF")) {
@@ -183,8 +184,9 @@ object Recorder {
             val target = Regex("#EXT-X-TARGETDURATION:(\\d+)").find(text)?.groupValues?.get(1)?.toLongOrNull() ?: 6
             val segs = text.lines().filter { it.isNotBlank() && !it.startsWith("#") }.map { resolve(media, it.trim()) }
             for (s in segs) {
-                if (!seen.add(s)) continue
+                if (s in seen) continue
                 Http.get(s, ua, big = true).use { r -> r.body!!.byteStream().copyTo(out) }
+                seen.add(s)
             }
             while (seen.size > maxOf(200, segs.size)) seen.remove(seen.first())   // long playlists: never forget a listed segment
             if (text.contains("#EXT-X-ENDLIST")) return true
