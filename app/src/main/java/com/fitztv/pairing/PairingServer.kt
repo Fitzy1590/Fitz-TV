@@ -89,7 +89,13 @@ class PairingServer(
         }
 
         if (method == "POST") {
-            val buf = CharArray(length.coerceIn(0, 16_384))
+            // A sync code with many favourites is long: refuse an oversized form rather than cut it short.
+            if (length > MAX_BODY) {
+                var left = length.toLong() // read it all first, or the phone gets a reset instead of this page
+                while (left > 0) { val n = reader.skip(left); if (n <= 0) break; left -= n }
+                return respond(out, 413, page("Couldn't add that", "<p class=err>That's too long to send.</p>") + form(token))
+            }
+            val buf = CharArray(length.coerceAtLeast(0))
             var read = 0
             while (read < buf.size) { val n = reader.read(buf, read, buf.size - read); if (n < 0) break; read += n }
             val form = parse(String(buf, 0, read))
@@ -168,6 +174,7 @@ button{margin-top:24px;width:100%;min-height:52px;border:0;border-radius:8px;bac
 document.getElementById('x').style.display=x?'':'none';document.getElementById('m').style.display=x?'none':''}</script></body></html>"""
 
     companion object {
+        private const val MAX_BODY = 131_072
         fun localIp(): String? = runCatching {
             NetworkInterface.getNetworkInterfaces().toList()
                 .filter { it.isUp && !it.isLoopback && !it.isVirtual }

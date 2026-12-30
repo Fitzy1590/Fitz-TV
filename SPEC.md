@@ -247,3 +247,25 @@ Claude Code sessions started in this repo; a cloud project thread keeps the mode
 ### 8.5 Checks for this audit
 - `:shared:test`: 61 tests, 0 failures (copy of `:shared` with a shared-only Gradle settings file, exit 0).
 - Not run: `assembleDebug`, `testDebugUnitTest`, `lintDebug` (no Android SDK here). Build-181 is the last green Android build.
+
+## 9. Audit 2026-12-30
+
+Scope: what §8 had not settled. Tags follow §8.
+
+**Stack.** [ESTABLISHED] Kotlin, Compose TV and Media3/libVLC for Android; Compose Desktop on `:shared` for Windows.
+[PLAUSIBLE] No Rust or Tauri change is justified: decoding is already in the platform players and no audio-latency
+bottleneck has been measured.
+
+**Fixed** (found by reading code, not reproduced on a device):
+| # | Fault | Fix |
+|---|---|---|
+| G1 | Goals seen in the player raised score alerts after leaving it (last score not updated while watching) | `Alerts.check` records the score |
+| G2 | An HLS recording that reconnected appended the whole playlist window again; a failed segment was never retried | `Recorder` keeps the seen list across retries, adds after download |
+| G3 | TV setup page cut a form over 16,384 characters, so a long sync code failed as "not valid" | `PairingServer` accepts 128 KB and refuses more |
+
+**Skipped:** fonts and layout (voted style D stands until a new vote, see `VOTING_CARD.html`, which replaces the §8.2
+card); new skills and rule files (the requested ones exist or would duplicate `.claude/rules/`); new features.
+
+**Checks:** `:shared:test` 66 tests, 0 failures. `Alerts.kt` and `Recorder.kt` compiled against `android-all` plus
+AndroidX stubs. A temporary HTTP test of `PairingServer` passed (40,000 characters accepted, 200,000 refused).
+Not run: `assembleDebug`, `testDebugUnitTest`, `lintDebug` (no Android SDK).

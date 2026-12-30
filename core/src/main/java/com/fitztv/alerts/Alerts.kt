@@ -95,10 +95,12 @@ class Alerts(private val app: Application, private val repo: Repository, private
             if (fav && s.teamStartAlerts && g.startUtcMillis - now < 60_000 && now - g.startUtcMillis < 20 * 60_000 && g.gameState != GameState.FINAL) {
                 emitOnce("start:${g.id}", AppAlert(AppAlert.Kind.TEAM_STARTING, "Your team is on: ${g.matchup}", g))
             }
-            if (g.gameState != GameState.LIVE || !s.scoreAlerts || g.id == watchingGameId) continue
+            if (g.gameState != GameState.LIVE || !s.scoreAlerts) continue
             // Score alerts for favourite teams.
             val prev = lastScores[g.id]
             val cur = g.awayScore to g.homeScore
+            // On screen now: remember the score, so goals you watched don't alert after you leave.
+            if (g.id == watchingGameId) { lastScores[g.id] = cur; continue }
             // Only a score going up: not the first "0" appearing, nor a feed correcting itself downwards.
             fun up(now: String?, was: String?) = (now?.toIntOrNull() ?: 0) > (was?.toIntOrNull() ?: 0)
             val awayUp = prev != null && up(cur.first, prev.first)

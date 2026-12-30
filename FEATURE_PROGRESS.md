@@ -207,3 +207,8 @@ Tracked in `windows/FEATURE_PROGRESS.md` (vote 2026-11-16: Option A, OptiScaler 
 - [~] Gated warm player (fast zap, `DualPlayerPool.kt`, `FastZapTest`); not built for Android or run on a device
   - Verify: on an Xtream plan with 2+ streams, wait 10 s, zap down; `[zap]` time drops; no "provider busy". One-stream plan: no change.
 - [ ] Optional DoH toggle
+
+## Audit 2026-12-30 (`SPEC.md` §9; built, not device-verified)
+- [ ] Watch a favourite's game through a score, leave: no alert for that score.
+- [ ] Record an HLS stream, drop the network for a few seconds: no repeated footage.
+- [ ] TV setup page: paste a long sync code from the phone; it imports.
