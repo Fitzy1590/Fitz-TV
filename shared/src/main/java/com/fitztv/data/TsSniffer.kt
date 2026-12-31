@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
  */
 object TsSniffer {
     /** codec: "h264", "hevc" or "mpeg2"; bitrate of the whole stream (all tracks) in kbit/s. */
-    data class Result(val height: Int, val fps: Float, val bitrateKbps: Int = 0, val codec: String = "", val mediaSeconds: Float = 0f)
+    data class Result(val height: Int, val fps: Float, val bitrateKbps: Int = 0, val codec: String = "", val mediaSeconds: Float = 0f, val audio: List<String> = emptyList())
 
     private const val MAX_BYTES = 2_000_000
     private const val MAX_MS = 3_500L
@@ -26,6 +26,7 @@ object TsSniffer {
         var pmtPid = -1
         var videoPid = -1
         var streamType = 0
+        val audio = ArrayList<String>()
         val pts = ArrayList<Long>()
         val es = ByteArrayOutputStream()
         var firstPts = Long.MAX_VALUE
@@ -63,7 +64,13 @@ object TsSniffer {
                         val type = data[e].toInt() and 0xff
                         val epid = ((data[e + 1].toInt() and 0x1f) shl 8) or (data[e + 2].toInt() and 0xff)
                         val esInfo = ((data[e + 3].toInt() and 0x0f) shl 8) or (data[e + 4].toInt() and 0xff)
-                        if (type == 0x1B || type == 0x24 || type == 0x02) { videoPid = epid; streamType = type; break }
+                        if (videoPid < 0 && (type == 0x1B || type == 0x24 || type == 0x02)) { videoPid = epid; streamType = type }
+                        // ISO 639 language descriptor of an audio track ("eng", "spa").
+                        var d = e + 5
+                        while (d + 5 <= minOf(e + 5 + esInfo, end)) {
+                            if (data[d] == 0x0A.toByte()) audio += String(data, d + 2, 3, Charsets.ISO_8859_1).lowercase()
+                            d += 2 + (data[d + 1].toInt() and 0xff)
+                        }
                         e += 5 + esInfo
                     }
                 }
@@ -98,7 +105,7 @@ object TsSniffer {
         val span = if (pts.size >= 2) (lastPts - firstPts) / 90_000.0 else 0.0
         val kbps = if (span > 0.4) (data.size * 8 / span / 1000).toInt() else 0
         val codec = when (streamType) { 0x24 -> "hevc"; 0x02 -> "mpeg2"; else -> "h264" }
-        return Result(height, fps, kbps, codec, span.toFloat())
+        return Result(height, fps, kbps, codec, span.toFloat(), audio)
     }
 
     private fun readSome(input: InputStream): ByteArray? {

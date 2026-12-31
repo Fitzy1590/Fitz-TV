@@ -47,11 +47,29 @@ object StreamLanguage {
     ).map { Text.norm(it) }
     private val otherNorm = otherWords.map { Text.norm(it) }
 
-    fun tier(c: Channel): Int = cache.getOrPut(c.id) { compute(c.name, c.group) }
+    fun tier(c: Channel): Int = cache.getOrPut(c.name + "\n" + c.group) { compute(c.name, c.group) }
+
+    /** Words that only a non-English feed has in its name, whatever its country code says ("US: ESPN Deportes"). */
+    private val spoken = listOf(
+        "arabic", "french", "francais", "spanish", "espanol", "castellano", "deportes", "latino", "latina", "latin", "latam", "hispano",
+        "german", "deutsch", "italian", "italiano", "portuguese", "portugues", "turkish", "polish", "dutch", "russian", "greek", "hindi",
+        "tudn", "univision", "unimas", "telemundo", "movistar", "directv sports", "dsports", "claro sports", "win sports", "tyc sports",
+        "azteca", "vix", "gol tv", "caliente tv", "teledeporte", "baloncesto", "futbol", "en vivo",
+    ).map { Text.norm(it) }
+    /** "NBA 1 FHD ES", "TNT Sports MX HD": a language or country tag at the end of the name. */
+    private val trailing = Regex(""" (es|esp|spa|mx|lat|arg|fr|fra|de|ger|it|ita|pt|br|tr|ar|pl)( (hd|fhd|uhd|sd|4k|hevc|h265|raw|1080p?|720p?|2160p?|50fps|60fps))* $""")
+    private val spanish = setOf("el", "los", "las", "del", "desde", "una", "para", "con", "por", "la", "en", "se", "su", "que", "partido", "temporada", "enfrentan", "baloncesto", "jornada", "vivo")
+
+    /** Guide text written in Spanish ("Los Bulls visitan a los Celtics en el TD Garden"). */
+    fun spanishText(text: String): Boolean {
+        val words = Text.norm(text).trim().split(' ').toSet()
+        return words.count { it in spanish } >= 3 && words.none { it == "the" || it == "and" }
+    }
 
     fun isEnglish(c: Channel) = tier(c) == ENGLISH
 
     internal fun compute(name: String, group: String): Int {
+        if (spoken.any { Text.norm("$name $group").contains(it) } || trailing.containsMatchIn(Text.norm(name))) return OTHER
         for (raw in listOf(name, group)) {
             val s = raw.lowercase()
             val code = tag.find(s)?.groupValues?.get(1) ?: bracketed.find(s)?.groupValues?.get(1)

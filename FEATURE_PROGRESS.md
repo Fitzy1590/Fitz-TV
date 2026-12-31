@@ -213,3 +213,7 @@ Tracked in `windows/FEATURE_PROGRESS.md` (vote 2026-11-16: Option A, OptiScaler 
 - [ ] Watch a favourite's game through a score, leave: no alert for that score.
 - [ ] Record an HLS stream, drop the network for a few seconds: no repeated footage.
 - [ ] TV setup page: paste a long sync code from the phone; it imports.
+
+## Right game, in English (2026-12-31; shared tests pass, not device-verified)
+- [~] A game only starts by itself on a stream whose name or guide says it has that game; otherwise the stream list opens. Another opponent, date, league or a replay rules a stream out. Other languages (name, guide wording or audio tag) come after every English stream. `RightGameTest`
+  - Verify: select a live NBA game: the right game starts in English. Select one no channel names: the list opens, its broadcaster first.
