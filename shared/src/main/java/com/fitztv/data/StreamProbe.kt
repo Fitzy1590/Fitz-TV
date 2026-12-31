@@ -37,6 +37,8 @@ data class StreamInfo(
     val blackAt: Long = 0,
     /** Sends video too slowly to play, or so little data that the picture is a still / black card. */
     val poor: Boolean = false,
+    /** Languages its audio tracks are tagged with ("eng,spa"). */
+    val audio: String = "",
 )
 
 /** Result of checking one stream. BUSY = the provider refused (too many open), says nothing about it. */
@@ -137,6 +139,12 @@ class StreamProbe(platform: Platform) {
         // One failed check may be a passing problem; two in a row mean the slot is empty.
         val deadFor = (if (k.fails > 1) 12 else 2) * 3_600_000L
         return now - k.blackAt < 24 * 3_600_000L || (k.fails > 0 && deadFor > now - k.failedAt)
+    }
+
+    /** Its audio tracks are tagged, and only with languages other than English. */
+    fun foreignAudio(c: Channel): Boolean {
+        val tags = info(c)?.audio.orEmpty().split(',').filter { it.isNotBlank() }
+        return tags.isNotEmpty() && tags.all { t -> t.length == 3 && t.all { it in 'a'..'z' } && t !in setOf("eng", "und", "mul", "mis", "zxx", "qaa", "nar", "unk") }
     }
 
     /** Video was seen from it in the last 20 minutes. */
@@ -367,6 +375,7 @@ class StreamProbe(platform: Platform) {
         }
         val height = if (r.height > 0) r.height else listed?.height ?: 0
         store(c, height, if (r.fps > 0) r.fps else listed?.fps ?: 0f, r.bitrateKbps, r.codec)
+        update(c) { it.copy(audio = r.audio.joinToString(",")) }
         // Less video than the time it took to arrive: it can't keep up.
         val slow = seconds > 2.5f && r.mediaSeconds > 0f && r.mediaSeconds < seconds * 0.7f
         // An HD picture under 300 kbit/s is a frozen or black card, not a game.

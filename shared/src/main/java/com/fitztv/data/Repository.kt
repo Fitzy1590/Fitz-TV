@@ -531,8 +531,10 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         // been renamed for today — fetch the list again (max ~20 s) before ranking.
         if (game.startUtcMillis - now0 < TimeUnit.HOURS.toMillis(2) && now0 - channelsSavedAt > TimeUnit.MINUTES.toMillis(15)) {
             val m0 = matcher
-            val anyConfirmed = m0.scoredFor(game).any { (c, sc) -> sc >= 60 || m0.verdict(c, game, now0) == GameMatcher.Verdict.CONFIRMED }
-            if (!anyConfirmed) withTimeoutOrNull(20_000) { refreshChannelList() }
+            val anyLikely = m0.scoredFor(game).any { (c, sc) -> m0.verdict(c, game, now0).let { it != GameMatcher.Verdict.CONTRADICTED && GameMatcher.matchTier(sc, it) < 2 } }
+            if (!anyLikely) withTimeoutOrNull(20_000) { refreshChannelList() }
+            // An old list can still name this game on a slot that has since moved to another one.
+            else if (probeNetwork && now0 - channelsSavedAt > TimeUnit.HOURS.toMillis(1)) withTimeoutOrNull(8_000) { refreshChannelList() }
         }
         val matched = withContext(Dispatchers.Default) { matcher.scoredFor(game) }
         // Channels that showed this league / these teams well before join the candidates.
@@ -549,9 +551,13 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         val now = System.currentTimeMillis()
         val m = matcher
         val verdicts = scored.associate { (c, _) -> c.id to m.verdict(c, game, now) }
-        // Weak guesses (broadcaster / league hints) that the name or guide shows are on something
-        // else are dropped rather than listed.
-        val kept = scored.filterNot { (c, sc) -> m.isPlaceholder(c.name) || (sc < 60 && verdicts[c.id] == GameMatcher.Verdict.CONTRADICTED) }
+        // Only streams whose name or guide says they have this game. Guesses (the broadcaster, a league
+        // channel, one that worked before) are never started by themselves: the stream list offers them.
+        // Events without teams (a race, a golf round) are rarely named, so there guesses stay.
+        val kept = scored.filterNot { (c, sc) ->
+            val v = verdicts[c.id] ?: GameMatcher.Verdict.UNKNOWN
+            m.isPlaceholder(c.name) || v == GameMatcher.Verdict.CONTRADICTED || (game.home.isNotBlank() && GameMatcher.matchTier(sc, v) == 2)
+        }
         val catLevel = runCatching { hints.categoryLevels(game, kept.map { it.first }) }.getOrDefault(emptyMap())
         val order = streamOrder({ verdicts[it.id] ?: GameMatcher.Verdict.UNKNOWN }, { hintRank[it.id] ?: 0 }, { catLevel[it.id] ?: 0 }, { peaks.troubled(it) })
         return if (probeNetwork) verifyTop(kept, order) else usable(kept.sortedWith(order))
@@ -594,18 +600,31 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         return usable(streams.sortedWith(order))
     }
 
-    /** Channels to offer when nothing matches a game: likely ones (by what's on now) first. */
-    fun fallbackChannels(game: Game): List<Channel> =
-        runCatching { matcher.fallback(game, System.currentTimeMillis()) }.getOrDefault(emptyList())
+    /** Channels to offer when nothing matches a game: its broadcaster and ones that worked before, then by what's on now. */
+    fun fallbackChannels(game: Game): List<Channel> = runCatching {
+        val m = matcher
+        val now = System.currentTimeMillis()
+        val hinted = hints.ranked(game, _channels.value)
+        val scores = m.scoredFor(game).associate { it.first.id to it.second }
+        m.fallback(game, now).map { c ->
+            val guess = maxOf(scores[c.id] ?: 0, if (c.id in hinted) 50 else 0)
+            c to if (guess == 0 || language(c) == StreamLanguage.OTHER || m.verdict(c, game, now) == GameMatcher.Verdict.CONTRADICTED) 0 else -guess
+        }.sortedBy { it.second }.map { it.first }
+    }.getOrDefault(emptyList())
+
+    /** Commentary language: from the name and group, the stream's own audio tag, and the guide's wording. */
+    fun language(c: Channel): Int =
+        if (probe.foreignAudio(c) || nowPlaying(c)?.let { StreamLanguage.spanishText(it.title + " " + it.desc) } == true) StreamLanguage.OTHER
+        else StreamLanguage.tier(c)
 
     /** Is [c] showing [game] right now / at kick-off, going by its name and TV guide listing? */
     fun verdict(c: Channel, game: Game): GameMatcher.Verdict =
         runCatching { matcher.verdict(c, game, System.currentTimeMillis()) }.getOrDefault(GameMatcher.Verdict.UNKNOWN)
 
     /**
-     * Stream ranking, best first: not failed in the last 10 minutes, then not showing something else,
-     * then SD below HD, then match confidence, then resolution (4K, 1080p, 720p / unknown, SD) and 50/60 fps.
-     * Favourite categories, language and history only order streams of equal quality.
+     * Stream ranking, best first: showing this game, then not failed in the last 10 minutes, then not in another
+     * language, then SD below HD, then match confidence, then resolution (4K, 1080p, 720p / unknown, SD) and 50/60 fps.
+     * Favourite categories and history only order streams of equal quality.
      * A stream that is slow or sends a still / black card ranks with SD; dead ones are left out.
      */
     fun isPriority(c: Channel) = PriorityGroups.matches(c, settings.value.priorityGroups)
@@ -616,11 +635,13 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         category: (Channel) -> Int = { 0 },
         peakTrouble: (Channel) -> Boolean = { false },
     ): Comparator<Pair<Channel, Int>> =
-        compareBy<Pair<Channel, Int>> { probe.recentlyFailed(it.first) }
-            // Showing something else right now (name / TV guide) — last, whatever its quality.
-            .thenBy { verdict(it.first) == GameMatcher.Verdict.CONTRADICTED }
-            // Weak guesses stay below everything that is probably this game; then SD below any HD.
+        // Showing something else right now (name / TV guide) — last, whatever its quality.
+        compareBy<Pair<Channel, Int>> { verdict(it.first) == GameMatcher.Verdict.CONTRADICTED }
+            // Weak guesses stay below everything that is probably this game, even one that just failed.
             .thenBy { GameMatcher.matchTier(it.second, verdict(it.first)) == 2 }
+            .thenBy { probe.recentlyFailed(it.first) }
+            // English (or no language given) before any other language; then SD below any HD.
+            .thenBy { language(it.first) == StreamLanguage.OTHER }
             .thenBy { if (probe.rank(it.first) < 2) 1 else 0 }
             // Match confidence: confirmed this game, then likely, then weak guesses.
             .thenBy { GameMatcher.matchTier(it.second, verdict(it.first)) }
@@ -640,7 +661,6 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
             .thenBy { if (isPriority(it.first)) 0 else 1 }
             // The provider category you have actually watched most for this league (from watch time).
             .thenByDescending { category(it.first) }
-            .thenBy { if (StreamLanguage.tier(it.first) == StreamLanguage.OTHER) 1 else 0 }
             .thenByDescending { hint(it.first) }
             .thenByDescending { probe.effectiveKbps(it.first) }
             .thenByDescending { probe.fps(it.first) }

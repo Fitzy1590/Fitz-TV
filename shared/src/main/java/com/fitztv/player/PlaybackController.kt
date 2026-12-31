@@ -589,7 +589,7 @@ class PlaybackController(
         upgradeCheckedFor = cur.id
         val p = repo.probe
         val mine = p.resClass(cur)
-        val lang = com.fitztv.data.StreamLanguage.tier(cur)
+        val lang = repo.language(cur)
         val game = PlaybackQueue.gameId?.let { repo.game(it) }
         val curConfirmed = game != null && repo.verdict(cur, game) == com.fitztv.data.GameMatcher.Verdict.CONFIRMED
         val better = candidates.asSequence()
@@ -599,7 +599,7 @@ class PlaybackController(
                 val v = game?.let { repo.verdict(c, it) } ?: com.fitztv.data.GameMatcher.Verdict.UNKNOWN
                 v != com.fitztv.data.GameMatcher.Verdict.CONTRADICTED && (!curConfirmed || v == com.fitztv.data.GameMatcher.Verdict.CONFIRMED)
             }
-            .filter { com.fitztv.data.StreamLanguage.tier(it) <= lang }
+            .filter { repo.language(it) <= lang }
             .filter { !repo.isPriority(cur) || repo.isPriority(it) }   // never leave a priority category
             .filter { p.resClass(it) > mine && (p.isMeasured(it) || mine == 0) }   // a name alone is no reason to leave a working stream
             .maxWithOrNull(compareBy<Channel> { p.resClass(it) }.thenBy { p.isMeasured(it) }.thenBy { p.effectiveKbps(it) })
@@ -644,7 +644,7 @@ class PlaybackController(
         val pool = if (candidates.size > 1) candidates
         else listOf(cur) + repo.variantsOf(cur).sortedWith(
             compareBy<Channel> { if (repo.probe.resClass(it) == 0) 1 else 0 }
-                .thenBy { com.fitztv.data.StreamLanguage.tier(it) }
+                .thenBy { repo.language(it) }
                 .thenByDescending { repo.probe.rank(it) }.thenByDescending { repo.probe.fps(it) }
         )
         val i = pool.indexOfFirst { it.id == cur.id }

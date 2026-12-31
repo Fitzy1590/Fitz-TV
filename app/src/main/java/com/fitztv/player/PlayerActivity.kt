@@ -272,7 +272,7 @@ class PlayerActivity : ComponentActivity() {
             val matches = (route as? com.fitztv.data.Repository.Route.Streams)?.ranked.orEmpty()
             if (matches.isEmpty()) {
                 overlay.update { it.copy(panel = Panel.NONE) }
-                controller.flash("No channel found for ${game.title}")
+                controller.flash("No stream confirmed for ${game.title}. Open it from Home to choose one.")
                 return@launch
             }
             PlaybackQueue.replace(matches, 0, game.id)
@@ -513,7 +513,7 @@ private fun PlayerScreen(
                         Pill(st.engine?.name ?: "", Neon.TextDim)
                         Spacer(Modifier.width(8.dp))
                         st.decoder?.let { Pill(if (it.startsWith("c2.android") || it.startsWith("OMX.google")) "SW decode" else "HW decode", Neon.TextDim); Spacer(Modifier.width(8.dp)) }
-                        if (com.fitztv.data.StreamLanguage.tier(ch) == com.fitztv.data.StreamLanguage.OTHER) { Pill("Other language", Neon.TextDim); Spacer(Modifier.width(8.dp)) }
+                        if (FitzApp.instance.repo.language(ch) == com.fitztv.data.StreamLanguage.OTHER) { Pill("Other language", Neon.TextDim); Spacer(Modifier.width(8.dp)) }
                         if (st.degraded) Pill("Safe mode", Neon.TextDim)
                     }
                     app.repo.nowPlaying(ch)?.let { p ->

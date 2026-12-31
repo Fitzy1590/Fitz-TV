@@ -236,7 +236,7 @@ class MobilePlayerActivity : ComponentActivity() {
             controller.flash("Finding the best stream…")
             val route = app.repo.route(game)
             val ranked = (route as? com.fitztv.data.Repository.Route.Streams)?.ranked.orEmpty()
-            if (ranked.isEmpty()) { controller.flash("No channel found for ${game.matchup}"); return@launch }
+            if (ranked.isEmpty()) { controller.flash("No stream confirmed for ${game.matchup}. Open it from Home to choose one."); return@launch }
             PlaybackQueue.replace(ranked, 0, game.id)
             queueVersion.value++
             playIndex(0)
@@ -536,7 +536,7 @@ private fun SeekBar(st: PlayerState, controller: PlaybackController, onActivity:
 private fun QualityPills(st: PlayerState) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         st.channel?.let { Pill(if (st.height > 0) Fmt.resolution(st.height) else Fmt.quality(it.quality), Neon.Text) }
-        st.channel?.takeIf { com.fitztv.data.StreamLanguage.tier(it) == com.fitztv.data.StreamLanguage.OTHER }?.let { Pill("Other language", Neon.TextDim) }
+        st.channel?.takeIf { FitzApp.instance.repo.language(it) == com.fitztv.data.StreamLanguage.OTHER }?.let { Pill("Other language", Neon.TextDim) }
         if (st.fps > 0) Pill("${(st.fps * 100).toInt() / 100f} fps", Neon.TextDim)
         st.engine?.let { Pill(it.name, Neon.TextDim) }
         if (st.degraded) Pill("Safe mode", Neon.TextDim)
