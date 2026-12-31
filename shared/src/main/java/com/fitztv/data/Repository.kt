@@ -497,7 +497,8 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
             if (System.currentTimeMillis() - at < 45_000 && list.take(3).none { probe.recentlyFailed(it) }) return list
         }
         val out = computeRankedStreams(game, probeNetwork = !fromPrewarm)
-        if (out.isNotEmpty()) rankedCache[game.id] = System.currentTimeMillis() to out
+        // A background ranking has not checked anything, so it is never served as the answer.
+        if (out.isNotEmpty() && !fromPrewarm) rankedCache[game.id] = System.currentTimeMillis() to out
         return out
     }
 
@@ -552,7 +553,45 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
         // else are dropped rather than listed.
         val kept = scored.filterNot { (c, sc) -> m.isPlaceholder(c.name) || (sc < 60 && verdicts[c.id] == GameMatcher.Verdict.CONTRADICTED) }
         val catLevel = runCatching { hints.categoryLevels(game, kept.map { it.first }) }.getOrDefault(emptyMap())
-        return kept.sortedWith(streamOrder({ verdicts[it.id] ?: GameMatcher.Verdict.UNKNOWN }, { hintRank[it.id] ?: 0 }, { catLevel[it.id] ?: 0 }, { peaks.troubled(it) })).map { it.first }
+        val order = streamOrder({ verdicts[it.id] ?: GameMatcher.Verdict.UNKNOWN }, { hintRank[it.id] ?: 0 }, { catLevel[it.id] ?: 0 }, { peaks.troubled(it) })
+        return if (probeNetwork) verifyTop(kept, order) else usable(kept.sortedWith(order))
+    }
+
+    /** Known-bad streams are left out; if that would leave nothing, show them all. */
+    private fun usable(list: List<Pair<Channel, Int>>): List<Channel> =
+        list.map { it.first }.let { all -> all.filterNot { probe.isBad(it) }.ifEmpty { all } }
+
+    private val verifying = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Checks that the stream about to be first really shows video, and at the quality its name
+     * claims, before anything plays: a failure or a lesser picture drops it down the list and the
+     * next one is checked. One at a time (one provider connection), for about 9 seconds at most,
+     * and not while something is playing.
+     */
+    suspend fun verifyTop(streams: List<Pair<Channel, Int>>, order: Comparator<Pair<Channel, Int>> = streamOrder()): List<Channel> {
+        if (QualityScout.activePlayers.get() == 0) verifying.withLock {
+            QualityScout.activePlayers.incrementAndGet()   // the background scout waits
+            try {
+                probe.cancelInFlight()
+                val tried = HashSet<String>()
+                val refused = ArrayList<Channel>()
+                var busy = 0
+                val deadline = System.currentTimeMillis() + 9_000
+                while (tried.size < 8 && busy < 2 && System.currentTimeMillis() < deadline && QualityScout.activePlayers.get() == 1) {
+                    val top = streams.sortedWith(order).firstOrNull { !probe.isBad(it.first) }?.first ?: break
+                    // The same stream is still on top after its check (or was checked a moment ago): done.
+                    if (top.id in tried || probe.verifiedRecently(top)) break
+                    tried += top.id
+                    val health = withContext(Dispatchers.IO) { probe.probeOne(top, settings.value.userAgent) }
+                    if (health == StreamHealth.BUSY) { busy++; refused += top; probe.markFailed(top) }
+                    // Another stream then answered, so those refusals were the streams, not the account.
+                    else if (health == StreamHealth.OK) { refused.forEach { probe.markDead(it) }; refused.clear() }
+                }
+                probe.save()
+            } finally { QualityScout.activePlayers.decrementAndGet() }
+        }
+        return usable(streams.sortedWith(order))
     }
 
     /** Channels to offer when nothing matches a game: likely ones (by what's on now) first. */
@@ -567,6 +606,7 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
      * Stream ranking, best first: not failed in the last 10 minutes, then not showing something else,
      * then SD below HD, then match confidence, then resolution (4K, 1080p, 720p / unknown, SD) and 50/60 fps.
      * Favourite categories, language and history only order streams of equal quality.
+     * A stream that is slow or sends a still / black card ranks with SD; dead ones are left out.
      */
     fun isPriority(c: Channel) = PriorityGroups.matches(c, settings.value.priorityGroups)
 
@@ -586,11 +626,15 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
             .thenBy { GameMatcher.matchTier(it.second, verdict(it.first)) }
             // Highest resolution first: 4K, 1080p, then 720p / unknown, then SD.
             .thenByDescending { probe.rank(it.first) }
-            // Within a resolution: categories that stall at this time of the week go after steadier ones.
+            // Within a resolution: seen working just now beats a name that only claims it.
+            .thenByDescending { probe.verifiedRecently(it.first) }
+            // Then the ones that have stalled least here, and at this time of the week.
+            .thenBy { probe.stallClass(it.first) }
             .thenBy { peakTrouble(it.first) }
-            // Within a resolution: measured or tagged before guesses, then smooth 50/60 fps.
+            // Then measured or tagged before guesses, smooth 50/60 fps, and the richer picture.
             .thenByDescending { probe.isMeasured(it.first) || com.fitztv.sports.Text.qualityTag(it.first.name) != null }
             .thenByDescending { if (probe.fps(it.first) >= 48f) 1 else 0 }
+            .thenByDescending { probe.effectiveKbps(it.first) / 2_000 }
             // Channel metadata: HEVC / RAW feeds up, backup / low-quality feeds down.
             .thenByDescending { probe.metaScore(it.first) }
             .thenBy { if (isPriority(it.first)) 0 else 1 }
@@ -598,7 +642,6 @@ class Repository(platform: Platform, private val settings: SettingsStore) {
             .thenByDescending { category(it.first) }
             .thenBy { if (StreamLanguage.tier(it.first) == StreamLanguage.OTHER) 1 else 0 }
             .thenByDescending { hint(it.first) }
-            .thenBy { probe.stallClass(it.first) }
             .thenByDescending { probe.effectiveKbps(it.first) }
             .thenByDescending { probe.fps(it.first) }
             .thenBy { StreamLanguage.tier(it.first) }

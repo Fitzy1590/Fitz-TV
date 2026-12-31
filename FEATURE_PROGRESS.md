@@ -20,6 +20,7 @@ Status key: `[x]` done and verified in CI · `[~]` done, needs device verificati
 - [x] VLC fallback engine (`VlcEngine`); Auto engine switching
 - [x] `PlaybackController`: watchdog, stall holds (3 s, 5 s, then switch), failover through ranked streams, HLS↔TS swap
 - [x] Stream ranking: match confidence, resolution, 50/60 fps, then priority categories, language, history
+- [~] Stream health: top stream checked for real video before playing; dead streams left out, black ones remembered for a day, slow or still-card ones ranked with SD (not device-tested)
 - [~] Seamless upgrade to a sharper stream; channel memory (`ChannelHints`); tunnelled playback (experimental)
   - Verify: `./gradlew assembleRelease` passes; on the Shield, "Stream n/N" plus the resolution pill
     match the source; a failover happens within 10 s of a dead stream.

@@ -145,6 +145,8 @@ class PlaybackController(
 
     /** A frame has been drawn for the current stream. */
     private var frameSeen = false
+    /** As [frameSeen], but not set by the watchdog giving up: did a picture really arrive? */
+    private var frameSeenEver = false
     /** Smooth live viewing not yet handed to the category learner. */
     private var watchedMs = 0L
     private var watchedChannel: Channel? = null
@@ -201,6 +203,7 @@ class PlaybackController(
         watchedChannel = channel
         hintRecorded = false
         frameSeen = false
+        frameSeenEver = false
         blackSince = 0
         retryJob?.cancel()
         upgradeJob?.cancel(); upgradeJob = null
@@ -440,7 +443,7 @@ class PlaybackController(
 
     override fun onFirstFrame() {
         if (!frameSeen) com.fitztv.data.Diagnostics.log("zap", "${System.currentTimeMillis() - streamStartedAt} ms to picture: ${playing?.label ?: ""}")
-        frameSeen = true; upgradedFrom = null
+        frameSeen = true; frameSeenEver = true; upgradedFrom = null
     }
 
     override fun onVideoInfo(width: Int, height: Int, fps: Float, decoder: String?) {
@@ -598,7 +601,7 @@ class PlaybackController(
             }
             .filter { com.fitztv.data.StreamLanguage.tier(it) <= lang }
             .filter { !repo.isPriority(cur) || repo.isPriority(it) }   // never leave a priority category
-            .filter { p.resClass(it) > mine && (p.isMeasured(it) || com.fitztv.sports.Text.qualityTag(it.name) != null || mine == 0) }
+            .filter { p.resClass(it) > mine && (p.isMeasured(it) || mine == 0) }   // a name alone is no reason to leave a working stream
             .maxWithOrNull(compareBy<Channel> { p.resClass(it) }.thenBy { p.isMeasured(it) }.thenBy { p.effectiveKbps(it) })
             ?: return
         autoUpgrades++
@@ -611,7 +614,9 @@ class PlaybackController(
     private fun failover(reason: String): Boolean {
         val cur = playing ?: return false
         com.fitztv.data.Diagnostics.log("player", "failover from ${cur.label}: $reason")
+        // A black picture, or none at all, is the stream's fault and is remembered. Stalls and errors can be the network.
         repo.probe.markFailed(cur)
+        if (reason == "Black screen") repo.probe.markBlack(cur) else if (reason == "No picture" && busyAt.isEmpty()) repo.probe.markDead(cur)
         dropWarm()
         val next = nextCandidate(cur) ?: return false
         vlcFallbackUsed = false
@@ -734,6 +739,8 @@ class PlaybackController(
                     }
                 } else blackSince = 0
                 if (playingSince > 0 && frameSeen && now - playingSince > 5_000) warmNext()
+                // Half a minute of picture that isn't black: it works, whatever was recorded before.
+                if (playingSince > 0 && frameSeenEver && blackSince == 0L && now - playingSince in 30_000..30_999) playing?.let { repo.probe.markPlayed(it) }
                 if (playingSince > 0) {
                     val pos = e.positionMs()
                     if (pos != lastPos) { lastPos = pos; lastPosChange = now }

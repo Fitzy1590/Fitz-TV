@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
  */
 object TsSniffer {
     /** codec: "h264", "hevc" or "mpeg2"; bitrate of the whole stream (all tracks) in kbit/s. */
-    data class Result(val height: Int, val fps: Float, val bitrateKbps: Int = 0, val codec: String = "")
+    data class Result(val height: Int, val fps: Float, val bitrateKbps: Int = 0, val codec: String = "", val mediaSeconds: Float = 0f)
 
     private const val MAX_BYTES = 2_000_000
     private const val MAX_MS = 3_500L
@@ -28,6 +28,8 @@ object TsSniffer {
         var streamType = 0
         val pts = ArrayList<Long>()
         val es = ByteArrayOutputStream()
+        var firstPts = Long.MAX_VALUE
+        var lastPts = Long.MIN_VALUE
         while (start + 188 <= data.size) {
             val p = start
             start += 188
@@ -70,7 +72,11 @@ object TsSniffer {
                     if (pusi && data[off] == 0.toByte() && data[off + 1] == 0.toByte() && data[off + 2] == 1.toByte()) {
                         val flags = data[off + 7].toInt() and 0xff
                         val hdrLen = data[off + 8].toInt() and 0xff
-                        if (flags and 0x80 != 0 && pts.size < 120) pts += readPts(data, off + 9)
+                        if (flags and 0x80 != 0) {
+                            val t = readPts(data, off + 9)
+                            firstPts = minOf(firstPts, t); lastPts = maxOf(lastPts, t)
+                            if (pts.size < 120) pts += t
+                        }
                         payload = off + 9 + hdrLen
                     }
                     if (payload < p + 188 && es.size() < 400_000) es.write(data, payload, p + 188 - payload)
@@ -88,12 +94,11 @@ object TsSniffer {
         }
         var fps = codedFps.takeIf { it > 0 } ?: fpsFromPts(pts)
         if (interlaced && fps in 20f..31f) fps *= 2          // 1080i50 / 1080i60: 50 / 60 fields a second
-        if (height <= 0 && fps <= 0f) return null
         // Real bitrate: bytes read divided by the media time they cover (download speed would mislead).
-        val span = if (pts.size >= 2) (pts.max() - pts.min()) / 90_000.0 else 0.0
+        val span = if (pts.size >= 2) (lastPts - firstPts) / 90_000.0 else 0.0
         val kbps = if (span > 0.4) (data.size * 8 / span / 1000).toInt() else 0
         val codec = when (streamType) { 0x24 -> "hevc"; 0x02 -> "mpeg2"; else -> "h264" }
-        return Result(height, fps, kbps, codec)
+        return Result(height, fps, kbps, codec, span.toFloat())
     }
 
     private fun readSome(input: InputStream): ByteArray? {

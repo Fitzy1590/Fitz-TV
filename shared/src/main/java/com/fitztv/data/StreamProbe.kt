@@ -26,7 +26,21 @@ data class StreamInfo(
     /** Playback history on this device: times watched and stalls (rebuffers / freezes). */
     val plays: Int = 0,
     val stalls: Int = 0,
+    /** Channel name the record belongs to: event slots are renamed and then show something else. */
+    val name: String = "",
+    /** Last time a check or the player got real video from it. */
+    val okAt: Long = 0,
+    /** Checks in a row that got no video, and when the last one was. */
+    val fails: Int = 0,
+    val failedAt: Long = 0,
+    /** The player saw no picture or a black one. A check can't see that, so only playing clears it. */
+    val blackAt: Long = 0,
+    /** Sends video too slowly to play, or so little data that the picture is a still / black card. */
+    val poor: Boolean = false,
 )
+
+/** Result of checking one stream. BUSY = the provider refused (too many open), says nothing about it. */
+enum class StreamHealth { OK, POOR, DEAD, BUSY, UNKNOWN }
 
 /**
  * Works out each stream's real resolution and frame rate so the best one is tried first:
@@ -48,33 +62,46 @@ class StreamProbe(platform: Platform) {
         runCatching { known.putAll(json.decodeFromString<Map<String, StreamInfo>>(file.readText())) }
     }
 
+    private fun info(c: Channel): StreamInfo? = known[c.id]?.takeIf { it.name.isEmpty() || it.name == c.name }
+
+    private inline fun update(c: Channel, f: (StreamInfo) -> StreamInfo) {
+        known[c.id] = f(info(c) ?: StreamInfo()).copy(name = c.name)
+    }
+
     fun save() {
         runCatching { file.writeAtomic(json.encodeToString(known.toMap())) }
     }
 
     fun record(channel: Channel, height: Int, fps: Float) {
         if (height <= 0) return
-        val old = known[channel.id] ?: StreamInfo()
         val now = System.currentTimeMillis()
-        // Keep the stream's ceiling: adaptive HLS starts low and steps down when the network dips,
-        // so a recent higher reading is the truer one.
-        val h = if (now - old.checkedAt < 12 * 3_600_000L) maxOf(old.height, height) else height
-        known[channel.id] = old.copy(height = h, fps = if (fps > 0) maxOf(fps, if (h == old.height) old.fps else 0f) else old.fps, checkedAt = now)
+        update(channel) { old ->
+            // Keep the stream's ceiling: adaptive HLS starts low and steps down when the network dips,
+            // so a recent higher reading is the truer one.
+            val h = if (now - old.checkedAt < 12 * 3_600_000L) maxOf(old.height, height) else height
+            old.copy(height = h, fps = if (fps > 0) maxOf(fps, if (h == old.height) old.fps else 0f) else old.fps, checkedAt = now, okAt = now, fails = 0)
+        }
+        failures.remove(channel.id)
+    }
+
+    /** It has been playing with a picture: whatever was wrong before is over. */
+    fun markPlayed(channel: Channel) {
+        update(channel) { it.copy(okAt = System.currentTimeMillis(), fails = 0, blackAt = 0, poor = false) }
         failures.remove(channel.id)
     }
 
     /** Bitrate reported by the player (e.g. the HLS rendition actually playing). */
     fun recordBitrate(channel: Channel, kbps: Int) {
         if (kbps <= 0) return
-        known[channel.id] = (known[channel.id] ?: StreamInfo()).copy(bitrateKbps = kbps)
+        update(channel) { it.copy(bitrateKbps = kbps) }
     }
 
-    fun recordPlay(channel: Channel) { known[channel.id] = (known[channel.id] ?: StreamInfo()).let { it.copy(plays = it.plays + 1) } }
-    fun recordStall(channel: Channel) { known[channel.id] = (known[channel.id] ?: StreamInfo()).let { it.copy(stalls = it.stalls + 1) } }
+    fun recordPlay(channel: Channel) = update(channel) { it.copy(plays = it.plays + 1) }
+    fun recordStall(channel: Channel) = update(channel) { it.copy(stalls = it.stalls + 1) }
 
     /** 0 = reliable, 1 = some stalls, 2 = stalls a lot (per time watched on this device). */
     fun stallClass(c: Channel): Int {
-        val k = known[c.id] ?: return 0
+        val k = info(c) ?: return 0
         if (k.plays < 2) return 0
         val rate = k.stalls.toFloat() / k.plays
         return when { rate >= 3f -> 2; rate >= 1f -> 1; else -> 0 }
@@ -82,19 +109,45 @@ class StreamProbe(platform: Platform) {
 
     /** Bitrate weighted by codec efficiency (HEVC ≈ 1.6× H.264, MPEG-2 ≈ 0.5×). */
     fun effectiveKbps(c: Channel): Int {
-        val k = known[c.id] ?: return 0
+        val k = info(c) ?: return 0
         val factor = when (k.codec) { "hevc" -> 1.6; "mpeg2" -> 0.5; else -> 1.0 }
         return (k.bitrateKbps * factor).toInt()
     }
 
+    /** It gave up during playback (stalls, errors): skip it for the next 10 minutes. */
     fun markFailed(channel: Channel) { failures[channel.id] = System.currentTimeMillis() }
 
-    /** Failed in the last 10 minutes. */
+    /** It showed a black picture: remembered for a day, across restarts. */
+    fun markBlack(channel: Channel) {
+        markFailed(channel)
+        update(channel) { it.copy(blackAt = System.currentTimeMillis(), okAt = 0) }
+        save()
+    }
+
+    /** No video from it: skipped for 2 hours (12 if it happens again) unless a check sees video. */
+    fun markDead(channel: Channel) {
+        update(channel) { it.copy(okAt = 0, fails = it.fails + 1, failedAt = System.currentTimeMillis()) }
+        save()
+    }
+
+    /** Known not to work: left out of a game's streams while there are others. */
+    fun isBad(c: Channel): Boolean {
+        val k = info(c) ?: return false
+        val now = System.currentTimeMillis()
+        // One failed check may be a passing problem; two in a row mean the slot is empty.
+        val deadFor = (if (k.fails > 1) 12 else 2) * 3_600_000L
+        return now - k.blackAt < 24 * 3_600_000L || (k.fails > 0 && deadFor > now - k.failedAt)
+    }
+
+    /** Video was seen from it in the last 20 minutes. */
+    fun verifiedRecently(c: Channel) = info(c)?.let { System.currentTimeMillis() - it.okAt < 20 * 60_000 } ?: false
+
+    /** Failed in the last 10 minutes, or known bad. */
     fun recentlyFailed(channel: Channel) =
-        failures[channel.id]?.let { System.currentTimeMillis() - it < 10 * 60_000 } ?: false
+        failures[channel.id]?.let { System.currentTimeMillis() - it < 10 * 60_000 } ?: false || isBad(channel)
 
     /** Measured height, else the name's quality tag, else 0 (unknown — no tag, never played). */
-    fun height(c: Channel): Int = known[c.id]?.height?.takeIf { it > 0 }
+    fun height(c: Channel): Int = info(c)?.height?.takeIf { it > 0 }
         ?: (com.fitztv.sports.Text.qualityTag(c.name) ?: com.fitztv.sports.Text.qualityTag(c.group))?.let { when (it) { 4 -> 2160; 3 -> 1080; 2 -> 720; else -> 480 } }
         ?: 0
 
@@ -105,10 +158,10 @@ class StreamProbe(platform: Platform) {
      * Sort key for resolution: 4K 6, 1080p 4, 720p and unknown 2, SD 0. Tagged / measured
      * HD always beats an untagged stream; within a tier, known quality sorts first.
      */
-    fun rank(c: Channel): Int = when (resClass(c)) { 3 -> 6; 2 -> 4; 1 -> 2; 0 -> 0; else -> 2 }
+    fun rank(c: Channel): Int = if (info(c)?.poor == true) 0 else when (resClass(c)) { 3 -> 6; 2 -> 4; 1 -> 2; 0 -> 0; else -> 2 }
 
     /** Unknown frame rate counts as 30 so a confirmed 50/60 fps stream beats it. */
-    fun fps(c: Channel): Float = known[c.id]?.fps?.takeIf { it > 0 } ?: fpsHint(c.name) ?: fpsHint(c.group) ?: 30f
+    fun fps(c: Channel): Float = info(c)?.fps?.takeIf { it > 0 } ?: fpsHint(c.name) ?: fpsHint(c.group) ?: 30f
 
     private val metaGood = Regex("""\b(hevc|h\.?265|raw|50\s?fps|60\s?fps|source|uncompressed)\b""", RegexOption.IGNORE_CASE)
     private val metaBad = Regex("""\b(backup|back-up|alt|low|lq|mobile|3g|sd|multi\s?audio|slow)\b""", RegexOption.IGNORE_CASE)
@@ -116,7 +169,7 @@ class StreamProbe(platform: Platform) {
     /** Metadata from the channel name and category: +1 per good marker (HEVC, RAW, 50/60fps), -1 per bad one (backup, low, mobile). */
     fun metaScore(c: Channel): Int {
         val t = c.name + " " + c.group
-        val codecBonus = if (known[c.id]?.codec == "hevc") 1 else 0
+        val codecBonus = if (info(c)?.codec == "hevc") 1 else 0
         return metaGood.findAll(t).map { it.value.lowercase() }.distinct().count() + codecBonus - metaBad.findAll(t).map { it.value.lowercase() }.distinct().count()
     }
 
@@ -149,14 +202,14 @@ class StreamProbe(platform: Platform) {
     }
 
     /** True if this stream's resolution was actually measured (not guessed from its name). */
-    fun isMeasured(c: Channel) = (known[c.id]?.height ?: 0) > 0
+    fun isMeasured(c: Channel) = (info(c)?.height ?: 0) > 0
 
     /** "1080p • 50fps", or "~720p" when only estimated from the channel name. */
     fun label(c: Channel): String {
         val h = height(c)
         val f = fps(c)
         val res = com.fitztv.ui.components.Fmt.resolution(h)
-        val k = known[c.id]
+        val k = info(c)
         val mbps = k?.bitrateKbps?.takeIf { it > 0 }?.let { " • %.1f Mbps".format(it / 1000f) } ?: ""
         val codec = if (k?.codec == "hevc") " • HEVC" else ""
         return if (isMeasured(c)) res + (if (k!!.fps > 0) " • ${f.roundToIntSafe()}fps" else "") + mbps + codec
@@ -168,8 +221,9 @@ class StreamProbe(platform: Platform) {
     fun needsProbe(c: Channel): Boolean {
         // A stream that gave no answer is left alone for 30 minutes (not re-measured every minute).
         if (misses[c.id]?.let { System.currentTimeMillis() - it < 30 * 60_000 } == true) return false
-        val k = known[c.id] ?: return true
-        return k.checkedAt < System.currentTimeMillis() - TimeUnit.DAYS.toMillis(3)
+        val k = info(c) ?: return true
+        // Providers re-use and break slots through the day: a result is only good for a few hours.
+        return k.checkedAt < System.currentTimeMillis() - TimeUnit.HOURS.toMillis(6)
     }
 
     /**
@@ -182,7 +236,7 @@ class StreamProbe(platform: Platform) {
         val call = probeClient.newBuilder().callTimeout(3, java.util.concurrent.TimeUnit.SECONDS).build()
             .newCall(Request.Builder().url(c.streamUrl).header("User-Agent", ua).build())
         synchronized(calls) { calls += call }
-        call.execute().use { r -> r.isSuccessful && (r.body?.source()?.let { it.request(1_024) } == true) }
+        call.execute().use { r -> r.isSuccessful && !isPage(r.header("Content-Type")) && (r.body?.source()?.let { it.request(1_024) } == true) }
     }.getOrDefault(false)
 
     /**
@@ -213,12 +267,19 @@ class StreamProbe(platform: Platform) {
     /** Channel ids being measured right now (stream lists show "Checking…"). */
     val checking = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
 
-    fun probeOne(c: Channel, ua: String) {
-        val before = known[c.id]?.checkedAt
-        val gen = cancels.get()
+    fun probeOne(c: Channel, ua: String): StreamHealth {
         checking.update { it + c.id }
-        try { probeOneInner(c, ua) } finally { checking.update { it - c.id } }
-        if (known[c.id]?.checkedAt == before && cancels.get() == gen) misses[c.id] = System.currentTimeMillis() else misses.remove(c.id)
+        val gen = cancels.get()
+        val health = try { check(c, ua) } finally { checking.update { it - c.id } }
+        // A check we cancelled (a player started) says nothing about the stream.
+        if (cancels.get() != gen) return StreamHealth.UNKNOWN
+        val now = System.currentTimeMillis()
+        when (health) {
+            StreamHealth.OK, StreamHealth.POOR -> { update(c) { it.copy(checkedAt = now, okAt = now, fails = 0, poor = health == StreamHealth.POOR) }; misses.remove(c.id) }
+            StreamHealth.DEAD -> { update(c) { it.copy(checkedAt = now, okAt = 0, fails = it.fails + 1, failedAt = now) }; misses[c.id] = now }
+            StreamHealth.BUSY, StreamHealth.UNKNOWN -> misses[c.id] = now
+        }
+        return health
     }
 
     /**
@@ -237,50 +298,91 @@ class StreamProbe(platform: Platform) {
         } finally { QualityScout.activePlayers.decrementAndGet(); save() }
     }
 
-    private fun probeOneInner(c: Channel, ua: String) {
-        runCatching {
-            val req = Request.Builder().url(c.streamUrl).header("User-Agent", ua).build()
-            val call = sniffClient.newCall(req).also { inFlight = it }
-            call.execute().use { resp ->
-                if (!resp.isSuccessful) return
-                val isHls = c.streamUrl.substringBefore('?').endsWith(".m3u8", true) ||
-                    resp.header("Content-Type").orEmpty().contains("mpegurl", true)
-                if (!isHls) {
-                    TsSniffer.sniff(resp.body!!.byteStream())?.let { r -> store(c, r.height, r.fps, r.bitrateKbps, r.codec) }
-                    return
-                }
-                val text = resp.body?.source()?.let { src -> src.request(65_536); src.buffer.readUtf8(minOf(src.buffer.size, 65_536)) } ?: return
-                var bestH = 0; var bestFps = 0f; var bestBw = 0; var bestCodec = ""
-                text.lineSequence().filter { it.startsWith("#EXT-X-STREAM-INF") }.forEach { line ->
-                    val h = Regex("""RESOLUTION=\d+x(\d+)""").find(line)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                    val f = Regex("""FRAME-RATE=([\d.]+)""").find(line)?.groupValues?.get(1)?.toFloatOrNull() ?: 0f
-                    val bw = Regex("""[^-]BANDWIDTH=(\d+)""").find(line)?.groupValues?.get(1)?.toLongOrNull()?.div(1000)?.toInt() ?: 0
-                    if (h > bestH || (h == bestH && (f > bestFps || (f == bestFps && bw > bestBw)))) {
-                        bestH = h; bestFps = f; bestBw = bw
-                        bestCodec = if (line.contains("hvc1") || line.contains("hev1")) "hevc" else "h264"
-                    }
-                }
-                if (bestH > 0) { store(c, bestH, bestFps, bestBw, bestCodec); return }
-                // Media playlist: sniff the first segment.
-                val seg = text.lines().firstOrNull { it.isNotBlank() && !it.startsWith("#") }?.trim() ?: return
-                val segUrl = if (seg.startsWith("http")) seg else java.net.URI(resp.request.url.toString()).resolve(seg).toString()
-                val segCall = sniffClient.newCall(Request.Builder().url(segUrl).header("User-Agent", ua).build()).also { inFlight = it }
-                segCall.execute().use { s ->
-                    if (s.isSuccessful) TsSniffer.sniff(s.body!!.byteStream())?.let { r -> store(c, r.height, r.fps, r.bitrateKbps, r.codec) }
-                }
-            }
+    private fun isPage(type: String?) = type.orEmpty().let { it.startsWith("text/html") || it.startsWith("application/json") }
+
+    private fun fetch(url: String, ua: String) =
+        sniffClient.newCall(Request.Builder().url(url).header("User-Agent", ua).build()).also { inFlight = it }.execute()
+
+    /** Statuses a provider answers with when the account has too many streams open. */
+    private fun failed(code: Int) = if (code in setOf(403, 429, 458, 509, 511) || code >= 500) StreamHealth.BUSY else StreamHealth.DEAD
+
+    /** Follows the stream (HLS playlists down to a video segment) until real video is seen or not. */
+    private fun check(c: Channel, ua: String): StreamHealth = try {
+        var url = c.streamUrl
+        var listed: StreamInfo? = null
+        var result: StreamHealth? = null
+        var hops = 0
+        while (result == null && hops++ < 3) fetch(url, ua).use { resp ->
+            val type = resp.header("Content-Type").orEmpty()
+            val body = resp.body
+            if (!resp.isSuccessful) result = failed(resp.code)
+            else if (body == null || isPage(type)) result = StreamHealth.DEAD
+            else if (body.source().let { it.request(7) && it.peek().readUtf8(7) == "#EXTM3U" }) {
+                val text = body.source().let { src -> src.request(65_536); src.buffer.readUtf8(minOf(src.buffer.size, 65_536)) }
+                val variant = bestVariant(text)
+                val next = variant?.second ?: text.lines().lastOrNull { it.isNotBlank() && !it.startsWith("#") }
+                if (variant != null) listed = variant.first
+                if (next == null) result = StreamHealth.DEAD
+                else url = java.net.URI(resp.request.url.toString()).resolve(next.trim()).toString()
+            } else result = sniffed(c, body.byteStream(), listed)
         }
+        result ?: StreamHealth.UNKNOWN
+    } catch (e: java.net.UnknownHostException) {
+        StreamHealth.UNKNOWN   // our network, not the stream
+    } catch (e: java.net.ConnectException) {
+        StreamHealth.UNKNOWN
+    } catch (e: java.io.IOException) {
+        StreamHealth.DEAD      // opened, then sent nothing
+    } catch (e: RuntimeException) {
+        StreamHealth.UNKNOWN
+    } finally { inFlight = null }
+
+    /** The sharpest rendition of an HLS master playlist: what it says about itself, and its address. */
+    private fun bestVariant(text: String): Pair<StreamInfo, String>? {
+        val lines = text.lines()
+        return lines.indices.filter { lines[it].startsWith("#EXT-X-STREAM-INF") }.mapNotNull { i ->
+            val url = lines.drop(i + 1).firstOrNull { it.isNotBlank() && !it.startsWith("#") } ?: return@mapNotNull null
+            fun num(r: String) = Regex(r).find(lines[i])?.groupValues?.get(1)?.toFloatOrNull() ?: 0f
+            StreamInfo(
+                height = num("""RESOLUTION=\d+x(\d+)""").toInt(), fps = num("""FRAME-RATE=([\d.]+)"""),
+                bitrateKbps = (num("""[^-]BANDWIDTH=(\d+)""") / 1000).toInt(),
+                codec = if (lines[i].contains("hvc1") || lines[i].contains("hev1")) "hevc" else "h264",
+            ) to url
+        }.maxWithOrNull(compareBy<Pair<StreamInfo, String>> { it.first.height }.thenBy { it.first.fps }.thenBy { it.first.bitrateKbps })
+    }
+
+    private fun sniffed(c: Channel, input: java.io.InputStream, listed: StreamInfo?): StreamHealth {
+        val source = java.io.PushbackInputStream(input, 1)
+        val first = source.read()
+        if (first < 0) return StreamHealth.DEAD
+        source.unread(first)
+        val started = System.currentTimeMillis()
+        val r = TsSniffer.sniff(source)
+        val seconds = (System.currentTimeMillis() - started) / 1000f
+        // Not MPEG-TS (fMP4 and the like): data is arriving, so go by what the playlist says.
+        if (r == null) {
+            listed?.let { store(c, it.height, it.fps, it.bitrateKbps, it.codec) }
+            // A transport stream with no video in it (audio only) is no good for a game.
+            return if (first == 0x47 && listed == null) StreamHealth.DEAD else StreamHealth.UNKNOWN
+        }
+        val height = if (r.height > 0) r.height else listed?.height ?: 0
+        store(c, height, if (r.fps > 0) r.fps else listed?.fps ?: 0f, r.bitrateKbps, r.codec)
+        // Less video than the time it took to arrive: it can't keep up.
+        val slow = seconds > 2.5f && r.mediaSeconds > 0f && r.mediaSeconds < seconds * 0.7f
+        // An HD picture under 300 kbit/s is a frozen or black card, not a game.
+        val empty = height >= 700 && r.bitrateKbps in 1..299
+        return if (slow || empty) StreamHealth.POOR else StreamHealth.OK
     }
 
     private fun store(c: Channel, h: Int, fps: Float, kbps: Int = 0, codec: String = "") {
-        inFlight = null
-        val old = known[c.id] ?: StreamInfo()
-        known[c.id] = old.copy(
-            height = if (h > 0) h else old.height, fps = if (fps > 0) fps else old.fps, checkedAt = System.currentTimeMillis(),
-            bitrateKbps = if (kbps > 0) kbps else old.bitrateKbps, codec = codec.ifBlank { old.codec },
-        )
+        update(c) { old ->
+            old.copy(
+                height = if (h > 0) h else old.height, fps = if (fps > 0) fps else old.fps, checkedAt = System.currentTimeMillis(),
+                bitrateKbps = if (kbps > 0) kbps else old.bitrateKbps, codec = codec.ifBlank { old.codec },
+            )
+        }
     }
 
     private val sniffClient = Http.client.newBuilder()
-        .connectTimeout(3, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS).build()
+        .connectTimeout(3, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS).callTimeout(7, TimeUnit.SECONDS).build()
 }
